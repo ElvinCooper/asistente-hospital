@@ -1,0 +1,293 @@
+{
+  "name": "Hospital Demo — Appointment Request",
+  "nodes": [
+    {
+      "id": "e5ff2b47-7e20-48e7-b554-50489ec250fe",
+      "name": "Appointment Request Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hospital-appointment-request",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:8080"
+        }
+      },
+      "webhookId": "afe3703c-d4d0-4fda-a58f-3e9f8e17d658"
+    },
+    {
+      "id": "fcb3bdaa-9ee6-4341-9bb0-963a1e8b868c",
+      "name": "Save Demo Appointment Request",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "database",
+        "operation": "executeQuery",
+        "query": "INSERT INTO demo_hospital.appointment_requests (specialty, doctor, requested_date, requested_time, demo_name, demo_contact, demo_email, status) VALUES ($1, NULLIF($2, ''), $3::date, $4::time, $5, $6, NULLIF($7, ''), 'simulada_pendiente') RETURNING id, status, created_at;",
+        "options": {
+          "queryBatching": "single",
+          "queryReplacement": "={{ [$json.body.specialty, $json.body.doctor || '', $json.body.requested_date, $json.body.requested_time, $json.body.demo_name, $json.body.demo_contact, $json.body.demo_email || ''] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      }
+    },
+    {
+      "id": "03b03eee-fafa-493b-b0de-35b9e958744e",
+      "name": "Mark as Demo Request",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "requestId",
+              "name": "requestId",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "simulada_pendiente",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "Solicitud de demostración registrada. El personal debe validar disponibilidad; no es una cita confirmada.",
+              "type": "string"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "value": "demo",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false
+      }
+    },
+    {
+      "id": "959197fb-f995-4e40-bca2-40a0a6f41bf2",
+      "name": "Appointment JSON Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    },
+    {
+      "id": "validate-appointment-input",
+      "name": "Validate Appointment Input",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.specialty }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            },
+            {
+              "leftValue": "={{ $json.body.requested_date }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            {
+              "leftValue": "={{ $json.body.requested_time }}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "rightValue": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            {
+              "leftValue": "={{ $json.body.demo_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            },
+            {
+              "leftValue": "={{ $json.body.demo_contact }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "invalid-appointment-input",
+      "name": "Invalid Appointment Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        440,
+        260
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "Completa especialidad, fecha (AAAA-MM-DD), hora (HH:MM), nombre demo y contacto demo.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false
+      }
+    },
+    {
+      "id": "appointment-bad-request-response",
+      "name": "Appointment Bad Request Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        680,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Save Demo Appointment Request": {
+      "main": [
+        [
+          {
+            "node": "Mark as Demo Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Demo Request": {
+      "main": [
+        [
+          {
+            "node": "Appointment JSON Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Appointment Request Inbound": {
+      "main": [
+        [
+          {
+            "node": "Validate Appointment Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Appointment Input": {
+      "main": [
+        [
+          {
+            "node": "Save Demo Appointment Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Appointment Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invalid Appointment Input": {
+      "main": [
+        [
+          {
+            "node": "Appointment Bad Request Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "active": true
+}

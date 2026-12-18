@@ -1,0 +1,263 @@
+{
+  "name": "Hospital Demo — Webchat Endpoint",
+  "nodes": [
+    {
+      "id": "a8ba2cd7-fb64-4dbf-b5da-856d088a0b4e",
+      "name": "Webchat Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hospital-webchat",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "965022ce-ebed-4b04-9452-9245a17ad75e"
+    },
+    {
+      "id": "d3ffd6ca-bece-47a9-819e-66e0e59878b5",
+      "name": "Demo Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "sessionId",
+              "name": "sessionId",
+              "value": "={{ $('Webchat Inbound').item.json.body.sessionId || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "reply",
+              "name": "reply",
+              "value": "={{ $json.matches.length ? $json.matches.map(item => item.content).join('\\n\\n') : 'No encuentro información publicada que responda a tu consulta. Puedes confirmarla llamando al +1 (809) 349-0022.' }}",
+              "type": "string"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "value": "demo",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false
+      }
+    },
+    {
+      "id": "b1e27e44-c65e-4d33-957c-58a007597058",
+      "name": "JSON Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "hospital-knowledge-search",
+      "name": "Search Hospital Knowledge",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH terms AS (\n  SELECT lower(regexp_replace(term, '[^[:alnum:]áéíóúüñ]', '', 'gi')) AS term\n  FROM regexp_split_to_table($1, '\\s+') AS term\n  WHERE length(regexp_replace(term, '[^[:alnum:]áéíóúüñ]', '', 'gi')) >= 4\n    AND lower(term) NOT IN ('cual', 'cuales', 'para', 'como', 'desde', 'sobre', 'tiene', 'puedo', 'favor')\n), matches AS (\n  SELECT DISTINCT k.title, k.content, k.validation_status\n  FROM demo_hospital.knowledge k\n  WHERE k.active = true\n    AND EXISTS (\n      SELECT 1 FROM terms t\n      WHERE k.title ILIKE '%' || t.term || '%'\n         OR k.content ILIKE '%' || t.term || '%'\n    )\n  ORDER BY k.validation_status\n  LIMIT 3\n)\nSELECT COALESCE(json_agg(json_build_object('title', title, 'content', content, 'validation_status', validation_status)), '[]'::json) AS matches\nFROM matches;",
+        "options": {
+          "queryBatching": "single",
+          "queryReplacement": "={{ $json.body.message }}"
+        },
+        "resource": "database"
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      }
+    },
+    {
+      "id": "validate-webchat-input",
+      "name": "Validate Webchat Input",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        180,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.sessionId }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            },
+            {
+              "leftValue": "={{ $json.body.message }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "invalid-webchat-input",
+      "name": "Invalid Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        400,
+        250
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "sessionId y message son obligatorios.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false
+      }
+    },
+    {
+      "id": "bad-request-response",
+      "name": "Bad Request Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        250
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Demo Reply": {
+      "main": [
+        [
+          {
+            "node": "JSON Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Hospital Knowledge": {
+      "main": [
+        [
+          {
+            "node": "Demo Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webchat Inbound": {
+      "main": [
+        [
+          {
+            "node": "Validate Webchat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Webchat Input": {
+      "main": [
+        [
+          {
+            "node": "Search Hospital Knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invalid Input": {
+      "main": [
+        [
+          {
+            "node": "Bad Request Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "active": false
+}
