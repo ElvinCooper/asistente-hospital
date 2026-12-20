@@ -1,0 +1,132 @@
+{
+  "name": "Hospital Demo — Index knowledge",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "1d8aa3e3-2b1d-5b16-b193-ca769d78cb4e",
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Documents",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "id": "2566516e-991e-5046-9092-6a9fdfd75131",
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT k.id, k.title || E'\\n' || k.content AS input, 'gemini/gemini-embedding-2' AS model\nFROM demo_hospital.knowledge k LEFT JOIN demo_hospital.knowledge_embeddings e\nON e.knowledge_id=k.id AND e.model='gemini/gemini-embedding-2'\nWHERE k.active AND e.source_text IS DISTINCT FROM (k.title || E'\\n' || k.content)\nORDER BY k.item_key",
+        "options": {
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      },
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "name": "Embed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b4cc2ab3-3eec-5fea-8217-4b4ffa4ae986",
+      "parameters": {
+        "method": "POST",
+        "url": "http://omniroute:20128/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model: $json.model, input: $json.input}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "OmniRoute Hospital Demo"
+        }
+      },
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "name": "Save vector",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "id": "bcfb5b2f-9fae-535c-b72d-6ea8d7f262e6",
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO demo_hospital.knowledge_embeddings\n(knowledge_id,model,source_text,embedding)\nSELECT id,$2,$3,$4::extensions.vector FROM demo_hospital.knowledge\nWHERE id=$1::uuid AND active AND title || E'\\n' || content=$3\nON CONFLICT (knowledge_id,model) DO UPDATE SET source_text=excluded.source_text,\nembedding=excluded.embedding,indexed_at=now() RETURNING knowledge_id",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$('Documents').item.json.id, $('Documents').item.json.model, $('Documents').item.json.input, JSON.stringify($json.data[0].embedding)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      },
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Documents": {
+      "main": [
+        [
+          {
+            "node": "Embed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed": {
+      "main": [
+        [
+          {
+            "node": "Save vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

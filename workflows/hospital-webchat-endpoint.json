@@ -4,6 +4,7 @@
     {
       "id": "a8ba2cd7-fb64-4dbf-b5da-856d088a0b4e",
       "name": "Webchat Inbound",
+      "webhookId": "965022ce-ebed-4b04-9452-9245a17ad75e",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -13,13 +14,12 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "hospital-webchat",
-        "authentication": "none",
         "responseMode": "responseNode",
         "options": {
-          "allowedOrigins": "*"
-        }
-      },
-      "webhookId": "965022ce-ebed-4b04-9452-9245a17ad75e"
+          "allowedOrigins": "http://localhost:8080"
+        },
+        "authentication": "none"
+      }
     },
     {
       "id": "d3ffd6ca-bece-47a9-819e-66e0e59878b5",
@@ -31,7 +31,6 @@
         0
       ],
       "parameters": {
-        "mode": "manual",
         "assignments": {
           "assignments": [
             {
@@ -60,7 +59,7 @@
             }
           ]
         },
-        "includeOtherFields": false
+        "options": {}
       }
     },
     {
@@ -87,16 +86,15 @@
       "typeVersion": 2.8,
       "position": [
         224,
-        180
+        192
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH terms AS (\n  SELECT lower(regexp_replace(term, '[^[:alnum:]áéíóúüñ]', '', 'gi')) AS term\n  FROM regexp_split_to_table($1, '\\s+') AS term\n  WHERE length(regexp_replace(term, '[^[:alnum:]áéíóúüñ]', '', 'gi')) >= 4\n    AND lower(term) NOT IN ('cual', 'cuales', 'para', 'como', 'desde', 'sobre', 'tiene', 'puedo', 'favor')\n), matches AS (\n  SELECT DISTINCT k.title, k.content, k.validation_status\n  FROM demo_hospital.knowledge k\n  WHERE k.active = true\n    AND EXISTS (\n      SELECT 1 FROM terms t\n      WHERE k.title ILIKE '%' || t.term || '%'\n         OR k.content ILIKE '%' || t.term || '%'\n    )\n  ORDER BY k.validation_status\n  LIMIT 3\n)\nSELECT COALESCE(json_agg(json_build_object('title', title, 'content', content, 'validation_status', validation_status)), '[]'::json) AS matches\nFROM matches;",
+        "query": "WITH input AS (\n SELECT translate(lower(trim($1::text)), 'áéíóúü', 'aeiouu') AS q\n), intent AS (\n SELECT CASE\n WHEN q ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado abundante' THEN 'emergency_hours'\n WHEN q ~ 'diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar' THEN 'medical_emergency'\n WHEN q ~ 'precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN 'unsupported_information'\n WHEN q ~ 'extendid' THEN 'extended_hours'\n WHEN q ~ 'telefono|llamar|recepcion|persona|contacto' THEN 'phone'\n WHEN q ~ 'direccion|ubicacion|donde|como lleg' THEN 'address'\n WHEN q ~ 'correo|email' THEN 'email'\n WHEN q ~ 'especialista|cardiolog|pediatr|doctor|medicos' AND q !~ 'cita' THEN 'unsupported_information'\n WHEN q ~ 'horario|a que hora|abren|cierran' THEN 'consultation_hours'\n WHEN q ~ '\\mcitas?\\M|agendar' THEN 'appointment_request'\n WHEN q ~ 'nombre del hospital' THEN 'hospital_name'\n END AS key FROM input\n)\nSELECT coalesce(json_agg(json_build_object('title',k.title,'content',\n CASE k.item_key\n WHEN 'medical_emergency' THEN 'Consulta a un profesional de salud. El chat no evalúa síntomas ni recomienda tratamientos. En una emergencia, no esperes al chat.'\n WHEN 'unsupported_information' THEN 'No tengo información validada para esa consulta. Puedes confirmarla al +1 (809) 349-0022.'\n WHEN 'extended_hours' THEN replace(k.content,'Recomendar confirmarlo por teléfono.','Confirma la especialidad al +1 (809) 349-0022.')\n WHEN 'consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','')\n ELSE k.content END,'validation_status',k.validation_status)), '[]'::json) AS matches\nFROM demo_hospital.knowledge k JOIN intent ON k.item_key=intent.key WHERE k.active;",
         "options": {
           "queryBatching": "single",
-          "queryReplacement": "={{ $json.body.message }}"
-        },
-        "resource": "database"
+          "queryReplacement": "={{ [$json.body.message] }}"
+        }
       },
       "credentials": {
         "postgres": {
@@ -111,7 +109,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        180,
+        192,
         0
       ],
       "parameters": {
@@ -119,7 +117,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 4
           },
           "conditions": [
             {
@@ -128,7 +127,8 @@
                 "type": "string",
                 "operation": "notEmpty"
               },
-              "rightValue": ""
+              "rightValue": "",
+              "id": "c2e11783-1d09-4cb1-9608-44efd9b7db88"
             },
             {
               "leftValue": "={{ $json.body.message }}",
@@ -136,11 +136,13 @@
                 "type": "string",
                 "operation": "notEmpty"
               },
-              "rightValue": ""
+              "rightValue": "",
+              "id": "ceaaa902-e1a0-4431-828a-bf51966ecdd0"
             }
           ],
           "combinator": "and"
-        }
+        },
+        "options": {}
       }
     },
     {
@@ -150,10 +152,9 @@
       "typeVersion": 3.5,
       "position": [
         400,
-        250
+        256
       ],
       "parameters": {
-        "mode": "manual",
         "assignments": {
           "assignments": [
             {
@@ -170,7 +171,7 @@
             }
           ]
         },
-        "includeOtherFields": false
+        "options": {}
       }
     },
     {
@@ -180,7 +181,7 @@
       "typeVersion": 1.5,
       "position": [
         640,
-        250
+        256
       ],
       "parameters": {
         "respondWith": "json",
@@ -257,7 +258,11 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
   },
-  "active": false
+  "active": true
 }
