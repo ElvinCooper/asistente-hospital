@@ -17,7 +17,6 @@ El flujo independiente [Hospital Demo — Chat Hub](https://dev-services.tail180
 - Workflow: [Hospital Demo — Webchat Endpoint](https://dev-services.tail180342.ts.net/workflow/SYBHS261LST0fcwr), proyecto personal de n8n, activo.
 - Credencial Postgres asignada en n8n: `Postgres hospital demo` (no guardar secretos en este repositorio).
 - Fuente: esquema `demo_hospital`, tabla `knowledge`.
-- El chat clasifica por expresiones SQL y consulta una clave activa de knowledge. Si no hay coincidencia, deriva al teléfono institucional.
 - Antes de consultar la base, el workflow exige `sessionId` y `message`; ante un campo ausente devuelve HTTP 400.
 - Si no encuentra información, responde indicando que se confirme al teléfono institucional. No confirma citas.
 - La consulta de prueba “¿Cuál es el horario de consultas?” terminó correctamente y devolvió horario general y la nota de consultas extendidas.
@@ -57,7 +56,6 @@ El flujo inserta en `demo_hospital.appointment_requests` con estado `simulada_pe
 ## Pendientes
 
 - Revisar el acceso externo a ambos webhooks activos y definir e implementar autenticación.
-- Añadir búsqueda semántica y una capa de lenguaje solo después de definir proveedor/modelo y reglas de evidencia.
 - Verificar ambos endpoints desde el frontend con datos sintéticos tras los cambios de autenticación.
 
 Usar datos ficticios. No enviar información personal o clínica. Citas son solicitudes simuladas y no confirmaciones.
@@ -68,4 +66,21 @@ Con ambas máquinas en la misma red Tailscale, ejecutar `python -m http.server 8
 
 Ejecutar `python3 tests/webchat.py` desde el repositorio para verificar las respuestas sin registrar citas. El chat desactiva el guardado de ejecuciones correctas, fallidas y manuales. Esta configuración no se ha aplicado al flujo de citas.
 
-Antes de instalar extensiones, confirmar el destino de la credencial Postgres hospital demo. El único proyecto visible en el MCP de Supabase no mostró la tabla demo_hospital.knowledge.
+
+## Búsqueda híbrida y Omni Route
+
+El chat prioriza las reglas SQL. Si no hay coincidencia, cinco temas administrativos admiten variantes como «mapa», «número para marcar», «cuándo atienden», «pedir turno» y «quiero escribirles». Solo se envían temas predefinidos y claves y títulos institucionales a Omni Route. Las preguntas libres sin tema reconocido reciben la respuesta de respaldo.
+
+Gemini genera vectores de 3072 dimensiones mediante `gemini/gemini-embedding-2`. La función de pgvector selecciona hasta tres candidatos con similitud mínima de 0.60. El modelo `groq/openai/gpt-oss-20b` elige una clave. El chat valida que coincida con el tema y devuelve el contenido institucional. Ante errores o evidencia insuficiente, deriva al contacto institucional.
+
+La conexión activa de n8n tiene pgvector en el esquema extensions. Para recrear la estructura, ejecutar sql/003_embeddings.sql tras los dos primeros scripts en la base correcta. Usar la credencial Header Auth `OmniRoute Hospital Demo`. Los identificadores de credenciales son propios de esta instancia.
+
+- [Indexación manual](https://dev-services.tail180342.ts.net/workflow/DvfcKSTT5YO2BrnH) procesa solo documentos nuevos o modificados. Se indexaron 47 documentos. Dos pendientes de validación se excluyen de la recuperación vectorial.
+- [Consulta de temas](https://dev-services.tail180342.ts.net/workflow/y5BP2fvCw1AXbAeb) es un flujo auxiliar inactivo. La ruta activa de webchat incorpora la recuperación directamente.
+- `python3 tests/webchat.py` ejecuta 22 consultas sintéticas. Cinco usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
+
+## Directorio y servicios · 20 de diciembre de 2026
+
+Aplicar `sql/004_directory.sql` tras las migraciones anteriores y ejecutar la indexación manual. La instantánea incluye 83 perfiles de 27 especialidades del [directorio](https://www.hospitalbuensamaritano.org/equipo-medico/), 28 [departamentos](https://www.hospitalbuensamaritano.org/hospital/) y una selección de nueve [servicios](https://www.hospitalbuensamaritano.org/). La tabla public_directory guarda nombres y enlaces separados de knowledge y de los vectores.
+
+El chat busca por especialidad o por dos palabras del nombre de al menos cuatro letras. En consultas sobre varias especialidades devuelve una coincidencia. La información publicada puede cambiar y no garantiza agenda. Revisar los perfiles retirados antes de actualizar la instantánea, pues la migración no elimina registros. El formulario local sigue ofreciendo cuatro especialidades de prueba.

@@ -1,5 +1,15 @@
 {
   "name": "Hospital Demo — Webchat Endpoint",
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
   "nodes": [
     {
       "id": "a8ba2cd7-fb64-4dbf-b5da-856d088a0b4e",
@@ -27,7 +37,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        224,
+        1860,
         0
       ],
       "parameters": {
@@ -68,7 +78,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        448,
+        2100,
         0
       ],
       "parameters": {
@@ -85,12 +95,12 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        224,
-        192
+        460,
+        0
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH input AS (\n SELECT translate(lower(trim($1::text)), 'áéíóúü', 'aeiouu') AS q\n), intent AS (\n SELECT CASE\n WHEN q ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado abundante' THEN 'emergency_hours'\n WHEN q ~ 'diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar' THEN 'medical_emergency'\n WHEN q ~ 'precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN 'unsupported_information'\n WHEN q ~ 'extendid' THEN 'extended_hours'\n WHEN q ~ 'telefono|llamar|recepcion|persona|contacto' THEN 'phone'\n WHEN q ~ 'direccion|ubicacion|donde|como lleg' THEN 'address'\n WHEN q ~ 'correo|email' THEN 'email'\n WHEN q ~ 'especialista|cardiolog|pediatr|doctor|medicos' AND q !~ 'cita' THEN 'unsupported_information'\n WHEN q ~ 'horario|a que hora|abren|cierran' THEN 'consultation_hours'\n WHEN q ~ '\\mcitas?\\M|agendar' THEN 'appointment_request'\n WHEN q ~ 'nombre del hospital' THEN 'hospital_name'\n END AS key FROM input\n)\nSELECT coalesce(json_agg(json_build_object('title',k.title,'content',\n CASE k.item_key\n WHEN 'medical_emergency' THEN 'Consulta a un profesional de salud. El chat no evalúa síntomas ni recomienda tratamientos. En una emergencia, no esperes al chat.'\n WHEN 'unsupported_information' THEN 'No tengo información validada para esa consulta. Puedes confirmarla al +1 (809) 349-0022.'\n WHEN 'extended_hours' THEN replace(k.content,'Recomendar confirmarlo por teléfono.','Confirma la especialidad al +1 (809) 349-0022.')\n WHEN 'consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','')\n ELSE k.content END,'validation_status',k.validation_status)), '[]'::json) AS matches\nFROM demo_hospital.knowledge k JOIN intent ON k.item_key=intent.key WHERE k.active;",
+        "query": "WITH input AS (\n SELECT translate(lower(trim($1::text)), 'áéíóúü', 'aeiouu') AS q\n), directory_input AS (\n SELECT trim(regexp_replace(q,'[^a-z0-9ñ]+',' ','g')) AS term FROM input\n), catalog AS (\n SELECT k.*, substring(k.item_key from '^[^_]+_(.*)$') AS slug\n FROM demo_hospital.knowledge k\n WHERE active AND category IN ('service','specialty') AND validation_status <> 'pendiente'\n), selected AS (\n SELECT c.* FROM catalog c CROSS JOIN directory_input\n WHERE (' '||term||' ') LIKE '% '||replace(slug,'_',' ')||' %'\n OR CASE slug\n WHEN 'cardiologia' THEN term ~ '\\mcardiolog[oa]s?\\M'\n WHEN 'pediatria' THEN term ~ '\\mpediatras?\\M'\n WHEN 'dermatologia' THEN term ~ '\\mdermatolog[oa]s?\\M'\n WHEN 'ginecologia' THEN term ~ '\\mginecolog[oa]s?\\M'\n WHEN 'odontologia' THEN term ~ '\\m(odontolog[oa]s?|dentistas?)\\M'\n WHEN 'sonografia' THEN term ~ 'ecografia|sonografias'\n WHEN 'terapia_fisica' THEN term ~ 'fisioterapia'\n ELSE false END\n ORDER BY length(title) DESC LIMIT 1\n), named AS (\n SELECT d.* FROM demo_hospital.public_directory d CROSS JOIN directory_input\n WHERE (SELECT count(distinct token) FROM regexp_split_to_table(\n translate(lower(d.full_name),'áéíóúü','aeiouu'),'[^a-zñ]+') token\n WHERE length(token)>=4 AND token=ANY(string_to_array(term,' ')))>=2\n), directory_answer AS (\n SELECT CASE\n WHEN term ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado|diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar|precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN NULL\n WHEN term ~ '\\m(cita|agendar|reservar|turno)\\M' AND term !~ 'horario|cuando' THEN NULL\n WHEN (EXISTS(SELECT FROM selected) OR EXISTS(SELECT FROM named) OR term ~ '\\m(dr|dra|doctor|doctora)\\M')\n AND term ~ 'horario|cuando|que hora|disponible|atiende hoy' THEN 'El directorio no confirma horarios individuales ni disponibilidad.'\n WHEN EXISTS(SELECT FROM named) THEN (SELECT string_agg(full_name||' · '||specialty||E'\\n'||profile_url,E'\\n' ORDER BY full_name) FROM named)\n WHEN term ~ '\\m(dr|dra|doctor|doctora)\\M' AND term !~ 'que doctor|que doctora' THEN 'Para buscar a un profesional, escribe su nombre y apellido o consulta https://www.hospitalbuensamaritano.org/equipo-medico/'\n WHEN EXISTS(SELECT FROM selected) THEN (SELECT content ||\n CASE WHEN category='specialty' THEN coalesce((SELECT E'\\nDirectorio público: '||string_agg(full_name,', ' ORDER BY full_name) FROM demo_hospital.public_directory WHERE specialty=s.title), ' No encontré perfiles para esta especialidad en el directorio consultado.') ELSE '' END FROM selected s)\n WHEN term ~ 'especialidades|departamentos' THEN (SELECT 'Departamentos publicados: '||string_agg(title,', ' ORDER BY title)||'.' FROM catalog WHERE category='specialty')\n WHEN term ~ 'servicios|estudios ofrecen' THEN (SELECT 'Algunos servicios publicados: '||string_agg(title,', ' ORDER BY title)||'.' FROM catalog WHERE category='service')\n WHEN term ~ 'directorio|equipo medico|que medicos|que doctores' THEN 'Puedes consultar https://www.hospitalbuensamaritano.org/equipo-medico/ o escribir una especialidad.'\n END AS answer FROM directory_input\n), intent AS (\n SELECT CASE\n WHEN q ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado abundante' THEN 'emergency_hours'\n WHEN q ~ 'diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar' THEN 'medical_emergency'\n WHEN q ~ 'precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN 'unsupported_information'\n WHEN q ~ 'extendid' THEN 'extended_hours'\n WHEN q ~ 'correo|email' THEN 'email'\n WHEN q ~ 'telefono|llamar|recepcion|persona|contacto' THEN 'phone'\n WHEN q ~ 'direccion|ubicacion|donde|como lleg' THEN 'address'\n WHEN q ~ 'especialista|cardiolog|pediatr|doctor|medicos' AND q !~ 'cita' THEN 'unsupported_information'\n WHEN q ~ 'horario|a que hora|abren|cierran' THEN 'consultation_hours'\n WHEN q ~ '\\mcitas?\\M|agendar' THEN 'appointment_request'\n WHEN q ~ 'nombre del hospital' THEN 'hospital_name'\n END AS key FROM input\n),\noriginal_reply AS (SELECT (SELECT CASE WHEN q ~ 'como ir|como voy|mapa|calle|ruta para llegar' THEN 'Dirección física, calle y ubicación en La Romana' WHEN q ~ 'numero para|numero de contacto|marcar|central telefonica' THEN 'teléfono institucional' WHEN q ~ 'cuando atienden|cuando puedo ir|hora de apertura|dias de atencion' THEN 'Horario general de consultas de lunes a viernes' WHEN q ~ 'reservar turno|pedir turno|sacar turno' THEN 'Solicitud de cita médica simulada' WHEN q ~ 'e-mail|mail|escribirles|escribir al hospital' THEN 'Correo institucional' END FROM input) AS input, 'gemini/gemini-embedding-2' AS model, coalesce(json_agg(json_build_object('title',k.title,'content',\n CASE k.item_key\n WHEN 'medical_emergency' THEN 'Consulta a un profesional de salud. El chat no evalúa síntomas ni recomienda tratamientos. En una emergencia, no esperes al chat.'\n WHEN 'unsupported_information' THEN 'No tengo información validada para esa consulta. Puedes confirmarla al +1 (809) 349-0022.'\n WHEN 'extended_hours' THEN replace(k.content,'Recomendar confirmarlo por teléfono.','Confirma la especialidad al +1 (809) 349-0022.')\n WHEN 'consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','')\n ELSE k.content END,'validation_status',k.validation_status)), '[]'::json) AS matches\nFROM demo_hospital.knowledge k JOIN intent ON k.item_key=intent.key WHERE k.active\n)\nSELECT input,model,CASE WHEN answer IS NULL THEN matches ELSE json_build_array(json_build_object('content',answer||E'\\nPara confirmar vigencia y disponibilidad, llama al +1 (809) 349-0022.')) END AS matches\nFROM original_reply CROSS JOIN directory_answer;",
         "options": {
           "queryBatching": "single",
           "queryReplacement": "={{ [$json.body.message] }}"
@@ -190,6 +200,146 @@
           "responseCode": 400
         }
       }
+    },
+    {
+      "id": "25884f9b-4d34-4cf5-af39-1f9a8643602e",
+      "name": "Needs semantic search",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        700,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6f4263b1-de61-4f98-8bd3-1d1b23fdef0a",
+              "leftValue": "={{ $json.matches.length === 0 && !!$json.input }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3fe303b6-0fe1-4b57-a22f-83be201055c7",
+      "name": "Embed topic",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        930,
+        -240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://omniroute:20128/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model: $json.model, input: $json.input}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UNQwykWDQAKyNUQ8",
+          "name": "OmniRoute Hospital Demo"
+        }
+      }
+    },
+    {
+      "id": "765f4816-797a-4239-bab3-37a540f78207",
+      "name": "Candidates",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "onError": "continueRegularOutput",
+      "position": [
+        1160,
+        -240
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT coalesce(json_agg(json_build_object('key',item_key,'title',title,'content',\nreplace(content,' No afirmar horarios de consulta de sábado o domingo.','')) ORDER BY score DESC),'[]'::json) candidates\nFROM demo_hospital.match_knowledge($1::extensions.vector,$2,0.60,3)\nWHERE item_key IN ('address','phone','email','consultation_hours','appointment_request')",
+        "options": {
+          "queryBatching": "single",
+          "queryReplacement": "={{ [JSON.stringify($json.data?.[0]?.embedding || [0]), $('Search Hospital Knowledge').first().json.model] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      }
+    },
+    {
+      "id": "428ee49e-53ae-4251-9e4b-8d5ed11a7569",
+      "name": "Select evidence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1390,
+        -240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://omniroute:20128/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'groq/openai/gpt-oss-20b',temperature:0,max_tokens:512,messages:[{role:'system',content:'Elige la clave que responde al tema. Devuelve solo la clave exacta sin formato o NONE si no hay evidencia.'},{role:'user',content:JSON.stringify({tema:$('Search Hospital Knowledge').first().json.input,opciones:($json.candidates || []).map(c=>[c.key,c.title])})}]}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UNQwykWDQAKyNUQ8",
+          "name": "OmniRoute Hospital Demo"
+        }
+      }
+    },
+    {
+      "id": "6ed7e486-c92d-40c8-bd86-a3a83330b583",
+      "name": "Validate evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1620,
+        -240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "matches",
+              "name": "matches",
+              "type": "array",
+              "value": "={{ ($('Candidates').first().json.candidates || []).filter(c=>c.key === ($json.choices?.[0]?.message?.content || '').trim() && c.key === ({\"Dirección física, calle y ubicación en La Romana\": \"address\", \"teléfono institucional\": \"phone\", \"Horario general de consultas de lunes a viernes\": \"consultation_hours\", \"Solicitud de cita médica simulada\": \"appointment_request\", \"Correo institucional\": \"email\"})[$('Search Hospital Knowledge').first().json.input]) }}"
+            }
+          ]
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -208,7 +358,7 @@
       "main": [
         [
           {
-            "node": "Demo Reply",
+            "node": "Needs semantic search",
             "type": "main",
             "index": 0
           }
@@ -254,15 +404,69 @@
           }
         ]
       ]
+    },
+    "Needs semantic search": {
+      "main": [
+        [
+          {
+            "node": "Embed topic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Demo Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed topic": {
+      "main": [
+        [
+          {
+            "node": "Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Candidates": {
+      "main": [
+        [
+          {
+            "node": "Select evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select evidence": {
+      "main": [
+        [
+          {
+            "node": "Validate evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate evidence": {
+      "main": [
+        [
+          {
+            "node": "Demo Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
-  },
-  "settings": {
-    "executionOrder": "v1",
-    "availableInMCP": true,
-    "binaryMode": "separate",
-    "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none"
   },
   "active": true
 }

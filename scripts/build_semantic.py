@@ -30,7 +30,7 @@ def embed():
         authentication="genericCredentialType", genericAuthType="httpHeaderAuth",
         sendBody=True, specifyBody="json",
         jsonBody="={{ JSON.stringify({model: $json.model, input: $json.input}) }}",
-        options={"timeout": 15000}), {"httpHeaderAuth": {"name": "OmniRoute Hospital Demo"}})
+        options={"timeout": 15000}), {"httpHeaderAuth": {"name": "OmniRoute Hospital Demo", "id": "UNQwykWDQAKyNUQ8"}})
 
 
 def save(filename, name, nodes):
@@ -65,10 +65,10 @@ embedding=excluded.embedding,indexed_at=now() RETURNING knowledge_id""",
 save("hospital-search.json", "Search approved topics", [
     node("Topic", "executeWorkflowTrigger", 1.1, {"workflowInputs":{"values":[{"name":"topic","type":"string"}]}}),
     sql("Approved topic", f"""SELECT topic AS input, '{MODEL}' AS model
-FROM (VALUES ('ubicación del hospital'), ('teléfono institucional'), ('horario de consultas'),
-('cómo solicitar una cita'), ('correo electrónico')) AS approved(topic) WHERE topic=$1""", "$json.topic"),
+FROM (VALUES ('Dirección física, calle y ubicación en La Romana'), ('teléfono institucional'), ('Horario general de consultas de lunes a viernes'),
+('Solicitud de cita médica simulada'), ('Correo institucional')) AS approved(topic) WHERE topic=$1""", "$json.topic"),
     embed(),
     sql("Retrieve", """SELECT item_key,title,source_url,score
-FROM demo_hospital.match_knowledge($1::extensions.vector,$2,0.75,3)""",
+FROM demo_hospital.match_knowledge($1::extensions.vector,$2,0.60,3)""",
         "JSON.stringify($json.data[0].embedding), $('Approved topic').item.json.model")
 ])

@@ -1,12 +1,21 @@
 {
   "name": "Hospital Demo — Search approved topics",
-  "active": false,
+  "settings": {
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  },
   "nodes": [
     {
+      "id": "56a20197-3fa2-5d90-bdcd-a087903c5c81",
       "name": "Topic",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
-      "id": "56a20197-3fa2-5d90-bdcd-a087903c5c81",
+      "position": [
+        0,
+        0
+      ],
       "parameters": {
         "workflowInputs": {
           "values": [
@@ -16,20 +25,20 @@
             }
           ]
         }
-      },
-      "position": [
-        0,
-        0
-      ]
+      }
     },
     {
+      "id": "2f5d0dcd-bd4c-541d-9856-837d24667d94",
       "name": "Approved topic",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "id": "2f5d0dcd-bd4c-541d-9856-837d24667d94",
+      "position": [
+        240,
+        0
+      ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT topic AS input, 'gemini/gemini-embedding-2' AS model\nFROM (VALUES ('ubicación del hospital'), ('teléfono institucional'), ('horario de consultas'),\n('cómo solicitar una cita'), ('correo electrónico')) AS approved(topic) WHERE topic=$1",
+        "query": "SELECT topic AS input, 'gemini/gemini-embedding-2' AS model\nFROM (VALUES ('Dirección física, calle y ubicación en La Romana'), ('teléfono institucional'), ('Horario general de consultas de lunes a viernes'),\n('Solicitud de cita médica simulada'), ('Correo institucional')) AS approved(topic) WHERE topic=$1",
         "options": {
           "queryBatching": "independently",
           "queryReplacement": "={{ [$json.topic] }}"
@@ -40,17 +49,17 @@
           "id": "c2O1ISzCFcH8XsLT",
           "name": "Postgres hospital demo"
         }
-      },
-      "position": [
-        240,
-        0
-      ]
+      }
     },
     {
+      "id": "b4cc2ab3-3eec-5fea-8217-4b4ffa4ae986",
       "name": "Embed",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "id": "b4cc2ab3-3eec-5fea-8217-4b4ffa4ae986",
+      "position": [
+        480,
+        0
+      ],
       "parameters": {
         "method": "POST",
         "url": "http://omniroute:20128/v1/embeddings",
@@ -65,22 +74,23 @@
       },
       "credentials": {
         "httpHeaderAuth": {
+          "id": "UNQwykWDQAKyNUQ8",
           "name": "OmniRoute Hospital Demo"
         }
-      },
-      "position": [
-        480,
-        0
-      ]
+      }
     },
     {
+      "id": "b21540db-082e-5ffc-8d47-c8255b540fb3",
       "name": "Retrieve",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "id": "b21540db-082e-5ffc-8d47-c8255b540fb3",
+      "position": [
+        720,
+        0
+      ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT item_key,title,source_url,score\nFROM demo_hospital.match_knowledge($1::extensions.vector,$2,0.75,3)",
+        "query": "SELECT item_key,title,source_url,score\nFROM demo_hospital.match_knowledge($1::extensions.vector,$2,0.60,3)",
         "options": {
           "queryBatching": "independently",
           "queryReplacement": "={{ [JSON.stringify($json.data[0].embedding), $('Approved topic').item.json.model] }}"
@@ -91,11 +101,7 @@
           "id": "c2O1ISzCFcH8XsLT",
           "name": "Postgres hospital demo"
         }
-      },
-      "position": [
-        720,
-        0
-      ]
+      }
     }
   ],
   "connections": {
@@ -133,10 +139,5 @@
       ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "none",
-    "saveManualExecutions": false
-  }
+  "active": false
 }

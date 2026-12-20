@@ -10,11 +10,26 @@ for message, expected in [
     ("emergencias", "24 horas"),
     ("qué medicamento", "profesional"),
     ("solicitar una cita", "simulada"),
+    ("mapa", "Circunvalación"),
+    ("numero para marcar", "349-0022"),
+    ("cuando atienden", "8:00"),
+    ("pedir turno", "simulada"),
+    ("quiero escribirles", "info@"),
+    ('¿Qué médicos atienden cardiología?', 'Marcos Edismar'),
+    ('pediatras', 'José Leonardo'),
+    ('Dra. Mireya Jass', 'Dermatología'),
+    ('neurologia', 'No encontré perfiles'),
+    ('¿Hacen rayos X?', 'Rayos X'),
+    ('servicios', 'Banco de sangre'),
+    ('especialidades', 'Urología'),
+    ('horario de cardiología', 'no confirma'),
+    ('precio de mamografía', 'No tengo información'),
+    ('emergencia pediatría', '24 horas'),
     ("xyz", "No encuentro"),
 ]:
     data = dict(channel="web", sessionId="demo-check", message=message)
     request = Request(URL, json.dumps(data).encode(), {"Content-Type": "application/json"})
-    with urlopen(request, timeout=15) as response:
+    with urlopen(request, timeout=45) as response:
         answer = json.load(response)["reply"]
     assert expected in answer and "Recomendar" not in answer and "No afirmar" not in answer
     if expected == "8:00":
