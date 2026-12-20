@@ -33,6 +33,10 @@ for message, expected in [
     ("correo y horario de consultas", "8:00"),
     ("ubicación, teléfono y correo", "info@"),
     ("emergencia horario y teléfono", "24 horas"),
+    ("horario de Dra. Mireya Jass y dirección y correo", "Circunvalación"),
+    ("horario de Dr. Ruber Alexander Medina Mota y teléfono", "349-0022"),
+    ("horario y correo de Dra. Desconocida", "nombre y el apellido"),
+    ("emergencia horario Dra. Mireya Jass y teléfono", "24 horas"),
     ("xyz", "No encuentro"),
 ]:
     data = dict(channel="web", sessionId="demo-check", message=message)
@@ -64,4 +68,13 @@ for message, expected in [
         assert answer.index("Circunvalación") < answer.index("349-0022") < answer.index("info@")
     if message == "emergencia horario y teléfono":
         assert "8:00" not in answer
+    if message.startswith("horario de Dr"):
+        assert "Horario de consulta publicado" in answer and "8:00" in answer
+        assert "hospital" in answer and "disponibilidad" in answer
+        if "Mireya" in message:
+            assert "Mireya" in answer and "info@" in answer
+        else:
+            assert "Ruber" in answer and "• " in answer
+    if "Desconocida" in message or message.startswith("emergencia horario Dra."):
+        assert "8:00" not in answer and "info@" not in answer
     print("OK", message)
