@@ -77,7 +77,7 @@ La conexión activa de n8n tiene pgvector en el esquema extensions. Para recrear
 
 - [Indexación manual](https://dev-services.tail180342.ts.net/workflow/DvfcKSTT5YO2BrnH) procesa solo documentos nuevos o modificados. Se indexaron 47 documentos. Dos pendientes de validación se excluyen de la recuperación vectorial.
 - [Consulta de temas](https://dev-services.tail180342.ts.net/workflow/y5BP2fvCw1AXbAeb) es un flujo auxiliar inactivo. La ruta activa de webchat incorpora la recuperación directamente.
-- `python3 tests/webchat.py` ejecuta 22 consultas sintéticas. Cinco usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
+- `python3 tests/webchat.py` ejecuta 30 consultas sintéticas. Algunas usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
 
 ## Directorio y servicios · 20 de diciembre de 2026
 
@@ -92,3 +92,9 @@ El flujo [Public Directory](https://dev-services.tail180342.ts.net/workflow/lidB
 La interfaz guarda temporalmente en memoria la última especialidad y el profesional seleccionado. El contexto vence a los 15 minutos desde la selección y se borra al recargar o iniciar una nueva conversación. No se envía el historial a un modelo. El formulario permite omitir el profesional. No ofrece disponibilidad real.
 
 Prueba manual: preguntar por Cardiología, luego «¿Quiénes atienden?», «¿Y su horario?» y «Quiero una cita con el segundo». Cambiar a Neurología y verificar que el profesional previo se borra. Usar Nueva conversación y comprobar que el formulario vuelve sin selección.
+
+## Horarios individuales y consultas combinadas
+
+Aplicar `sql/005_consultation_hours.sql` después de 004. El 20 de diciembre de 2026 se verificó el campo Horario de consulta de cada una de las 83 fichas. La URL se conserva internamente para trazabilidad. Un perfil nuevo sin horario verificado debe mostrar que falta esa información. Confirmar con recepción la vigencia y disponibilidad. Ante nombres ambiguos se pide una aclaración.
+
+Para dos o más temas administrativos (teléfono, correo, dirección y horario general), SQL recupera los registros activos y sus conceptos en orden. El modelo recibe únicamente las palabras administrativas reconocidas y un conjunto fijo de claves. El flujo valida las frases de introducción y completa los valores con los registros originales. Si falla el modelo, utiliza los títulos de los registros. Las consultas médicas y los nombres reconocidos no pasan por esta ruta.

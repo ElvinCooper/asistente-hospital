@@ -25,6 +25,14 @@ for message, expected in [
     ('horario de cardiología', 'no confirma'),
     ('precio de mamografía', 'No tengo información'),
     ('emergencia pediatría', '24 horas'),
+    ("Horario del Dr. Marcos Edismar Santillan", "Cardiología"),
+    ("Marcos Santillán", "profesional te refieres"),
+    ("Dra. No Existe", "nombre y el apellido"),
+    ("directorio", "especialidad"),
+    ("teléfono y dirección", "Circunvalación"),
+    ("correo y horario de consultas", "8:00"),
+    ("ubicación, teléfono y correo", "info@"),
+    ("emergencia horario y teléfono", "24 horas"),
     ("xyz", "No encuentro"),
 ]:
     data = dict(channel="web", sessionId="demo-check", message=message)
@@ -43,4 +51,17 @@ for message, expected in [
         print(answer[:145])
     if message in ('mapa', 'Dra. Mireya Jass', 'neurologia'):
         assert '• ' not in answer
+    assert "http" not in answer
+    if message in ("Dra. Mireya Jass","Horario del Dr. Marcos Edismar Santillan"):
+        assert "lunes a viernes" in answer and "8:00" in answer and "5:00" in answer
+        assert "Medicina Interna" not in answer and "disponibilidad" in answer
+    if message == "teléfono y dirección":
+        assert answer.index("349-0022") < answer.index("Circunvalación")
+    if message == "correo y horario de consultas":
+        assert answer.index("info@") < answer.index("8:00")
+    if message == "ubicación, teléfono y correo":
+        assert answer.count("• ") == 3
+        assert answer.index("Circunvalación") < answer.index("349-0022") < answer.index("info@")
+    if message == "emergencia horario y teléfono":
+        assert "8:00" not in answer
     print("OK", message)

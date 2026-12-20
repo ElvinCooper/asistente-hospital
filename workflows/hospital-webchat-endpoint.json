@@ -100,7 +100,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH input AS (\n SELECT translate(lower(trim($1::text)), 'áéíóúü', 'aeiouu') AS q\n), directory_input AS (\n SELECT trim(regexp_replace(q,'[^a-z0-9ñ]+',' ','g')) AS term FROM input\n), catalog AS (\n SELECT k.*, substring(k.item_key from '^[^_]+_(.*)$') AS slug\n FROM demo_hospital.knowledge k\n WHERE active AND category IN ('service','specialty') AND validation_status <> 'pendiente'\n), selected AS (\n SELECT c.* FROM catalog c CROSS JOIN directory_input\n WHERE (' '||term||' ') LIKE '% '||replace(slug,'_',' ')||' %'\n OR CASE slug\n WHEN 'cardiologia' THEN term ~ '\\mcardiolog[oa]s?\\M'\n WHEN 'pediatria' THEN term ~ '\\mpediatras?\\M'\n WHEN 'dermatologia' THEN term ~ '\\mdermatolog[oa]s?\\M'\n WHEN 'ginecologia' THEN term ~ '\\mginecolog[oa]s?\\M'\n WHEN 'odontologia' THEN term ~ '\\m(odontolog[oa]s?|dentistas?)\\M'\n WHEN 'sonografia' THEN term ~ 'ecografia|sonografias'\n WHEN 'terapia_fisica' THEN term ~ 'fisioterapia'\n ELSE false END\n ORDER BY length(title) DESC LIMIT 1\n), named AS (\n SELECT d.* FROM demo_hospital.public_directory d CROSS JOIN directory_input\n WHERE (SELECT count(distinct token) FROM regexp_split_to_table(\n translate(lower(d.full_name),'áéíóúü','aeiouu'),'[^a-zñ]+') token\n WHERE length(token)>=4 AND token=ANY(string_to_array(term,' ')))>=2\n), directory_answer AS (\n SELECT CASE\n WHEN term ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado|diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar|precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN NULL\n WHEN term ~ '\\m(cita|agendar|reservar|turno)\\M' AND term !~ 'horario|cuando' THEN NULL\n WHEN (EXISTS(SELECT FROM selected) OR EXISTS(SELECT FROM named) OR term ~ '\\m(dr|dra|doctor|doctora)\\M')\n AND term ~ 'horario|cuando|que hora|disponible|atiende hoy' THEN 'El directorio no confirma horarios individuales ni disponibilidad.'\n WHEN EXISTS(SELECT FROM named) THEN (SELECT string_agg((CASE WHEN (SELECT count(*) FROM named)>1 THEN '• ' ELSE '' END)||full_name||' · '||specialty||E'\\n'||profile_url,E'\\n\\n' ORDER BY full_name) FROM named)\n WHEN term ~ '\\m(dr|dra|doctor|doctora)\\M' AND term !~ 'que doctor|que doctora' THEN 'Para buscar a un profesional, escribe su nombre y apellido o consulta https://www.hospitalbuensamaritano.org/equipo-medico/'\n WHEN EXISTS(SELECT FROM selected) THEN (SELECT content ||\n CASE WHEN category='specialty' THEN coalesce((SELECT E'\\n\\nDirectorio público:\\n'||string_agg('• '||full_name,E'\\n' ORDER BY full_name) FROM demo_hospital.public_directory WHERE specialty=s.title), ' No encontré perfiles para esta especialidad en el directorio consultado.') ELSE '' END FROM selected s)\n WHEN term ~ 'especialidades|departamentos' THEN (SELECT E'Especialidades y departamentos publicados:\\n'||string_agg('• '||title,E'\\n' ORDER BY title) FROM catalog WHERE category='specialty')\n WHEN term ~ 'servicios|estudios ofrecen' THEN (SELECT E'Algunos servicios publicados:\\n'||string_agg('• '||title,E'\\n' ORDER BY title) FROM catalog WHERE category='service')\n WHEN term ~ 'directorio|equipo medico|que medicos|que doctores' THEN 'Puedes consultar https://www.hospitalbuensamaritano.org/equipo-medico/ o escribir una especialidad.'\n END AS answer FROM directory_input\n), intent AS (\n SELECT CASE\n WHEN q ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado abundante' THEN 'emergency_hours'\n WHEN q ~ 'diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar' THEN 'medical_emergency'\n WHEN q ~ 'precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN 'unsupported_information'\n WHEN q ~ 'extendid' THEN 'extended_hours'\n WHEN q ~ 'correo|email' THEN 'email'\n WHEN q ~ 'telefono|llamar|recepcion|persona|contacto' THEN 'phone'\n WHEN q ~ 'direccion|ubicacion|donde|como lleg' THEN 'address'\n WHEN q ~ 'especialista|cardiolog|pediatr|doctor|medicos' AND q !~ 'cita' THEN 'unsupported_information'\n WHEN q ~ 'horario|a que hora|abren|cierran' THEN 'consultation_hours'\n WHEN q ~ '\\mcitas?\\M|agendar' THEN 'appointment_request'\n WHEN q ~ 'nombre del hospital' THEN 'hospital_name'\n END AS key FROM input\n),\noriginal_reply AS (SELECT (SELECT CASE WHEN q ~ 'como ir|como voy|mapa|calle|ruta para llegar' THEN 'Dirección física, calle y ubicación en La Romana' WHEN q ~ 'numero para|numero de contacto|marcar|central telefonica' THEN 'teléfono institucional' WHEN q ~ 'cuando atienden|cuando puedo ir|hora de apertura|dias de atencion' THEN 'Horario general de consultas de lunes a viernes' WHEN q ~ 'reservar turno|pedir turno|sacar turno' THEN 'Solicitud de cita médica simulada' WHEN q ~ 'e-mail|mail|escribirles|escribir al hospital' THEN 'Correo institucional' END FROM input) AS input, 'gemini/gemini-embedding-2' AS model, coalesce(json_agg(json_build_object('title',k.title,'content',\n CASE k.item_key\n WHEN 'medical_emergency' THEN 'Consulta a un profesional de salud. El chat no evalúa síntomas ni recomienda tratamientos. En una emergencia, no esperes al chat.'\n WHEN 'unsupported_information' THEN 'No tengo información validada para esa consulta. Puedes confirmarla al +1 (809) 349-0022.'\n WHEN 'extended_hours' THEN replace(k.content,'Recomendar confirmarlo por teléfono.','Confirma la especialidad al +1 (809) 349-0022.')\n WHEN 'consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','')\n ELSE k.content END,'validation_status',k.validation_status)), '[]'::json) AS matches\nFROM demo_hospital.knowledge k JOIN intent ON k.item_key=intent.key WHERE k.active\n)\nSELECT input,model,CASE WHEN answer IS NULL THEN matches ELSE json_build_array(json_build_object('content',answer||E'\\n\\nPara confirmar vigencia y disponibilidad, llama al +1 (809) 349-0022.')) END AS matches\nFROM original_reply CROSS JOIN directory_answer;",
+        "query": "WITH input AS (\n SELECT translate(lower(trim($1::text)), 'áéíóúü', 'aeiouu') AS q\n), directory_input AS (\n SELECT trim(regexp_replace(q,'[^a-z0-9ñ]+',' ','g')) AS term FROM input\n), catalog AS (\n SELECT k.*, substring(k.item_key from '^[^_]+_(.*)$') AS slug\n FROM demo_hospital.knowledge k\n WHERE active AND category IN ('service','specialty') AND validation_status <> 'pendiente'\n), selected AS (\n SELECT c.* FROM catalog c CROSS JOIN directory_input\n WHERE (' '||term||' ') LIKE '% '||replace(slug,'_',' ')||' %'\n OR CASE slug\n WHEN 'cardiologia' THEN term ~ '\\mcardiolog[oa]s?\\M'\n WHEN 'pediatria' THEN term ~ '\\mpediatras?\\M'\n WHEN 'dermatologia' THEN term ~ '\\mdermatolog[oa]s?\\M'\n WHEN 'ginecologia' THEN term ~ '\\mginecolog[oa]s?\\M'\n WHEN 'odontologia' THEN term ~ '\\m(odontolog[oa]s?|dentistas?)\\M'\n WHEN 'sonografia' THEN term ~ 'ecografia|sonografias'\n WHEN 'terapia_fisica' THEN term ~ 'fisioterapia'\n ELSE false END\n ORDER BY length(title) DESC LIMIT 1\n), ranked_doctors AS (\n SELECT d.*, (SELECT count(distinct token) FROM regexp_split_to_table(\n translate(lower(d.full_name),'áéíóúü','aeiouu'),'[^a-zñ]+') token\n WHERE length(token)>=4 AND token=ANY(string_to_array(term,' '))) AS score\n FROM demo_hospital.public_directory d CROSS JOIN directory_input\n), named AS (\n SELECT * FROM ranked_doctors WHERE score>=2 AND score=(SELECT max(score) FROM ranked_doctors)\n), directory_answer AS (\n SELECT CASE\n WHEN term ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado|diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar|precio|seguro|costo|tarifa|requisito|preparacion|cuanto cuesta' THEN NULL\n WHEN term ~ '\\m(cita|agendar|reservar|turno)\\M' AND term !~ 'horario|cuando' THEN NULL\n WHEN (SELECT count(*) FROM named)>1 THEN (SELECT E'¿A qué profesional te refieres?\\n\\n'||string_agg('• '||full_name||' · '||specialty,E'\\n' ORDER BY full_name) FROM named)\n WHEN EXISTS(SELECT FROM named) THEN (\n    SELECT string_agg((CASE WHEN (SELECT count(*) FROM named)>1 THEN '• ' ELSE '' END)\n       ||full_name||' · '||specialty||E'\\n'\n       ||coalesce('Horario de consulta publicado: '||consultation_hours,'No pude verificar el horario de consulta individual.')\n       ,E'\\n\\n' ORDER BY full_name) FROM named)\n WHEN term ~ '\\m(dr|dra|doctor|doctora)\\M' AND term !~ 'que doctor|que doctora' THEN 'Escribe el nombre y el apellido del profesional para consultar su horario publicado.'\n WHEN EXISTS(SELECT FROM selected) AND term ~ 'horario|cuando|que hora|disponible|atiende hoy' THEN 'El directorio no confirma la disponibilidad. Indícame el nombre y apellido del médico para buscar su horario publicado.'\n WHEN term ~ 'disponibilidad' THEN NULL\n WHEN EXISTS(SELECT FROM selected) THEN (SELECT content ||\n CASE WHEN category='specialty' THEN coalesce((SELECT E'\\n\\nDirectorio público:\\n'||string_agg('• '||full_name,E'\\n' ORDER BY full_name) FROM demo_hospital.public_directory WHERE specialty=s.title), ' No encontré perfiles para esta especialidad en el directorio consultado.') ELSE '' END FROM selected s)\n WHEN term ~ 'especialidades|departamentos' THEN (SELECT E'Especialidades y departamentos publicados:\\n'||string_agg('• '||title,E'\\n' ORDER BY title) FROM catalog WHERE category='specialty')\n WHEN term ~ 'servicios|estudios ofrecen' THEN (SELECT E'Algunos servicios publicados:\\n'||string_agg('• '||title,E'\\n' ORDER BY title) FROM catalog WHERE category='service')\n WHEN term ~ 'directorio|equipo medico|que medicos|que doctores' THEN '¿Qué especialidad buscas? También puedes escribir el nombre y apellido de un médico para ver su horario.'\n END AS answer FROM directory_input\n), intent AS (\n SELECT CASE\n WHEN q ~ 'emergencia|urgencia|no puedo respirar|dolor de pecho|sangrado abundante' THEN 'emergency_hours'\n WHEN q ~ 'diagnostic|medicamento|tratamiento|sintoma|me duele|receta|resultado|que tomar' THEN 'medical_emergency'\n WHEN q ~ 'precio|seguro|costo|tarifa|requisito|preparacion|disponibilidad|cuanto cuesta' THEN 'unsupported_information'\n WHEN q ~ 'extendid' THEN 'extended_hours'\n WHEN q ~ 'correo|email' THEN 'email'\n WHEN q ~ 'telefono|llamar|recepcion|persona|contacto' THEN 'phone'\n WHEN q ~ 'direccion|ubicacion|donde|como lleg' THEN 'address'\n WHEN q ~ 'especialista|cardiolog|pediatr|doctor|medicos' AND q !~ 'cita' THEN 'unsupported_information'\n WHEN q ~ 'horario|a que hora|abren|cierran' THEN 'consultation_hours'\n WHEN q ~ '\\mcitas?\\M|agendar' THEN 'appointment_request'\n WHEN q ~ 'nombre del hospital' THEN 'hospital_name'\n END AS key FROM input\n),\noriginal_reply AS (SELECT (SELECT CASE WHEN q ~ 'como ir|como voy|mapa|calle|ruta para llegar' THEN 'Dirección física, calle y ubicación en La Romana' WHEN q ~ 'numero para|numero de contacto|marcar|central telefonica' THEN 'teléfono institucional' WHEN q ~ 'cuando atienden|cuando puedo ir|hora de apertura|dias de atencion' THEN 'Horario general de consultas de lunes a viernes' WHEN q ~ 'reservar turno|pedir turno|sacar turno' THEN 'Solicitud de cita médica simulada' WHEN q ~ 'e-mail|mail|escribirles|escribir al hospital' THEN 'Correo institucional' END FROM input) AS input, 'gemini/gemini-embedding-2' AS model, coalesce(json_agg(json_build_object('title',k.title,'content',\n CASE k.item_key\n WHEN 'medical_emergency' THEN 'Consulta a un profesional de salud. El chat no evalúa síntomas ni recomienda tratamientos. En una emergencia, no esperes al chat.'\n WHEN 'unsupported_information' THEN 'No tengo información validada para esa consulta. Puedes confirmarla al +1 (809) 349-0022.'\n WHEN 'extended_hours' THEN replace(k.content,'Recomendar confirmarlo por teléfono.','Confirma la especialidad al +1 (809) 349-0022.')\n WHEN 'consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','')\n ELSE k.content END,'validation_status',k.validation_status)), '[]'::json) AS matches\nFROM demo_hospital.knowledge k JOIN intent ON k.item_key=intent.key WHERE k.active\n)\n, fields AS (\n SELECT k.item_key AS key, k.title,\n CASE WHEN k.item_key='consultation_hours' THEN replace(k.content,' No afirmar horarios de consulta de sábado o domingo.','') ELSE k.content END AS content,\n hit[1] AS cue, strpos(term,hit[1]) AS pos\n FROM directory_input CROSS JOIN (VALUES\n ('address','(direccion|ubicacion|mapa|donde estan|donde quedan|como llegar|como llego|calle|localizacion|como ir)'),\n ('phone','(telefono|telefonico|llamar|numero de contacto|marcar|telefonica)'),\n ('email','(correo|email|mail|escribirles|escribir al hospital)'),\n ('consultation_hours','(horario|cuando atienden|hora de apertura|abren|cierran|hora de cierre|dias de atencion)')\n ) AS topics(item,pattern)\n JOIN demo_hospital.knowledge k ON k.item_key=topics.item AND k.active AND k.validation_status<>'pendiente'\n CROSS JOIN LATERAL regexp_match(term,'\\m'||pattern||'s?\\M') AS hit\n WHERE hit IS NOT NULL AND term !~ 'urgencia|emergencia|sangrado|respirar|pecho|clinico|resultado|diagnostic|medicamento|tratamiento|sintoma|receta|me duele|que tomar|extendid|disponib|precio|costo|tarifa|seguro|requisito|cuesta|preparacion|cita|turno|medico|especialista|doctor|sabado|domingo|hoy|manana|festivo|feriado|personal|privado|\\m(no|sin|dr|dra)\\M'\n AND NOT EXISTS(SELECT FROM selected) AND NOT EXISTS(SELECT FROM named)\n)\nSELECT coalesce((SELECT json_agg(fields ORDER BY pos) FROM fields HAVING count(*)>=2),'[]'::json) AS fields,\ninput,model,CASE WHEN answer IS NULL THEN matches ELSE json_build_array(json_build_object('content',answer||E'\\n\\nPara confirmar vigencia y disponibilidad, llama al +1 (809) 349-0022.')) END AS matches\nFROM original_reply CROSS JOIN directory_answer;",
         "options": {
           "queryBatching": "single",
           "queryReplacement": "={{ [$json.body.message] }}"
@@ -207,8 +207,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        700,
-        0
+        850,
+        -80
       ],
       "parameters": {
         "conditions": {
@@ -340,6 +340,92 @@
         },
         "options": {}
       }
+    },
+    {
+      "id": "4ad91094-a4e4-4159-8b53-3d167d59898f",
+      "name": "Multiple topics",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d3eb717f-02bb-4558-a014-8ce409e87a71",
+              "leftValue": "={{ $json.fields.length >= 2 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1f1f486a-50f9-4cc5-b437-b5bd34cd0423",
+      "name": "Compose public information",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        950,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://omniroute:20128/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'groq/openai/gpt-oss-20b',temperature:0,max_tokens:768,messages:[{role:'system',content:'Escribe una respuesta breve en español usando todas las claves necesarias para los conceptos solicitados en su orden. Devuelve solo una línea por concepto con el formato frase:clave. Usa exclusivamente estas frases y claves: Puedes llamar al:phone / El teléfono del hospital es:phone / Puedes escribir a:email / El correo del hospital es:email / La dirección del hospital es:address / El hospital está en:address / Para consultas generales:consultation_hours / Sobre el horario de atención:consultation_hours. No agregues datos, números, viñetas ni explicaciones.'},{role:'user',content:JSON.stringify({conceptos:$json.fields.map(f=>f.cue),opciones:['address','phone','email','consultation_hours']})}]}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "UNQwykWDQAKyNUQ8",
+          "name": "OmniRoute Hospital Demo"
+        }
+      }
+    },
+    {
+      "id": "7da05ef4-fcfe-4939-a40d-9fdd8be953f7",
+      "name": "Check public information",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1280,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "matches",
+              "name": "matches",
+              "type": "array",
+              "value": "={{ (()=>{\nconst data=$('Search Hospital Knowledge').first().json.fields;\nconst parts=String($json.choices?.[0]?.message?.content||'').trim().split('\\n');\nconst allowed={phone:['Puedes llamar al','El teléfono del hospital es'],email:['Puedes escribir a','El correo del hospital es'],address:['La dirección del hospital es','El hospital está en'],consultation_hours:['Para consultas generales','Sobre el horario de atención']};\nconst lines=data.map((field,i)=>{\n const [phrase,key]=(parts[i]||'').trim().split(':').map(t=>t.trim());\n const prefix=key===field.key && allowed[field.key]?.includes(phrase) ? phrase : field.title;\n const sep=field.key==='consultation_hours'||prefix===field.title ? ': ' : ' ';\n const value=field.key==='email' ? field.content.replace(/\\.$/,'') : field.content.replace(/^El horario general publicado para consultas es de /,'');\n return '• '+prefix+sep+value;\n});\nreturn [{content:lines.join('\\n')}];\n})() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -358,7 +444,7 @@
       "main": [
         [
           {
-            "node": "Needs semantic search",
+            "node": "Multiple topics",
             "type": "main",
             "index": 0
           }
@@ -457,6 +543,46 @@
       ]
     },
     "Validate evidence": {
+      "main": [
+        [
+          {
+            "node": "Demo Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Multiple topics": {
+      "main": [
+        [
+          {
+            "node": "Compose public information",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs semantic search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose public information": {
+      "main": [
+        [
+          {
+            "node": "Check public information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check public information": {
       "main": [
         [
           {
