@@ -1,0 +1,65 @@
+{
+  "name": "Hospital Demo — Public Directory",
+  "nodes": [
+    {
+      "id": "752a0886-b85b-4d44-9f33-a2ed2bc65cb5",
+      "name": "Directory",
+      "webhookId": "cca49baa-a18b-40c2-867e-0a3b1bbee27e",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "hospital-directory",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "http://localhost:8080"
+        }
+      }
+    },
+    {
+      "id": "2a93faa9-3f78-490d-88f8-7a7ac2e69703",
+      "name": "Public catalog",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_agg(json_build_object('specialty',k.title,'doctors',coalesce((SELECT json_agg(d.full_name ORDER BY d.full_name) FROM demo_hospital.public_directory d WHERE d.specialty=k.title),'[]'::json)) ORDER BY k.title) AS directory\nFROM demo_hospital.knowledge k WHERE k.category='specialty' AND k.active AND k.validation_status<>'pendiente'",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Directory": {
+      "main": [
+        [
+          {
+            "node": "Public catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  },
+  "active": true
+}

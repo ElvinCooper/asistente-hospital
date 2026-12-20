@@ -83,4 +83,12 @@ La conexión activa de n8n tiene pgvector en el esquema extensions. Para recrear
 
 Aplicar `sql/004_directory.sql` tras las migraciones anteriores y ejecutar la indexación manual. La instantánea incluye 83 perfiles de 27 especialidades del [directorio](https://www.hospitalbuensamaritano.org/equipo-medico/), 28 [departamentos](https://www.hospitalbuensamaritano.org/hospital/) y una selección de nueve [servicios](https://www.hospitalbuensamaritano.org/). La tabla public_directory guarda nombres y enlaces separados de knowledge y de los vectores.
 
-El chat busca por especialidad o por dos palabras del nombre de al menos cuatro letras. En consultas sobre varias especialidades devuelve una coincidencia. La información publicada puede cambiar y no garantiza agenda. Revisar los perfiles retirados antes de actualizar la instantánea, pues la migración no elimina registros. El formulario local sigue ofreciendo cuatro especialidades de prueba.
+El chat busca por especialidad o por dos palabras del nombre de al menos cuatro letras. En consultas sobre varias especialidades devuelve una coincidencia. La información publicada puede cambiar y no garantiza agenda. Revisar los perfiles retirados antes de actualizar la instantánea, pues la migración no elimina registros. El formulario consulta el directorio al iniciar la conversación.
+
+## Directorio y contexto de la sesión web
+
+El flujo [Public Directory](https://dev-services.tail180342.ts.net/workflow/lidB7gMkE3u4fi1c) responde a GET /webhook/hospital-directory con una lista directory de objetos specialty y doctors. Se consultan solo los departamentos activos no pendientes de validación y los nombres públicos. El origen del navegador para la demo es http://localhost:8080.
+
+La interfaz guarda temporalmente en memoria la última especialidad y el profesional seleccionado. El contexto vence a los 15 minutos desde la selección y se borra al recargar o iniciar una nueva conversación. No se envía el historial a un modelo. El formulario permite omitir el profesional. No ofrece disponibilidad real.
+
+Prueba manual: preguntar por Cardiología, luego «¿Quiénes atienden?», «¿Y su horario?» y «Quiero una cita con el segundo». Cambiar a Neurología y verificar que el profesional previo se borra. Usar Nueva conversación y comprobar que el formulario vuelve sin selección.
