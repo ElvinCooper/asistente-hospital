@@ -34,4 +34,13 @@ for message, expected in [
     assert expected in answer and "Recomendar" not in answer and "No afirmar" not in answer
     if expected == "8:00":
         assert "emergencia" not in answer.lower()
+    counts = {'especialidades': 28, 'servicios': 9, '¿Qué médicos atienden cardiología?': 3, 'pediatras': 7}
+    if message in counts:
+        items = [line[2:] for line in answer.splitlines() if line.startswith('• ')]
+        assert len(items) == len(set(items)) == counts[message], (message, items)
+        assert all(item.strip() and ',' not in item for item in items)
+        assert '\n\nPara confirmar' in answer
+        print(answer[:145])
+    if message in ('mapa', 'Dra. Mireya Jass', 'neurologia'):
+        assert '• ' not in answer
     print("OK", message)
