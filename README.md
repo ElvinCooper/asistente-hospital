@@ -14,7 +14,7 @@ Los dos webhooks POST están registrados y activos. Ambos permiten CORS desde `h
 
 El flujo independiente [Hospital Demo — Chat Hub](https://dev-services.tail180342.ts.net/workflow/1DlHjEfPLsHSzApL) está inactivo. El frontend usa Webchat Endpoint.
 
-- Workflow: [Hospital Demo — Webchat Endpoint](https://dev-services.tail180342.ts.net/workflow/SYBHS261LST0fcwr), proyecto personal de n8n, activo.
+- Workflow: [Hospital Demo — Webchat Endpoint](https://dev-services.tail180342.ts.net/workflow/1Et8GIjx7n1dIs6I), proyecto personal de n8n, activo.
 - Credencial Postgres asignada en n8n: `Postgres hospital demo` (no guardar secretos en este repositorio).
 - Fuente: esquema `demo_hospital`, tabla `knowledge`.
 - Antes de consultar la base, el workflow exige `sessionId` y `message`; ante un campo ausente devuelve HTTP 400.
@@ -111,6 +111,12 @@ Ejecutar `python3 tests/webchat.py` y `python3 tests/directory.py`. En el reposi
 
 Meta aceptó el GET de verificación en https://n8n-wa-hook.elvindev.com/webhook/hospital-whatsapp. Mantener activo hospital-whatsapp-verify. La verificación de la URL no suscribe el campo messages por sí sola.
 
-El archivo workflows/hospital-whatsapp-inbound.json es una plantilla inactiva de POST en esa misma ruta. La tabla sql/006_whatsapp_receipts.sql ya se aplicó en la demo. El flujo usa Crypto v2 con HMAC SHA256 sobre el cuerpo original. Requiere una credencial Crypto con HMAC Secret de la aplicación, la credencial WhatsApp Business Cloud autorizada y el Phone Number ID de prueba en Text events y WhatsApp test reply. Sustituir los marcadores de IDs antes de importar. No guardar secretos en Git. El nodo de envío está deshabilitado.
+El workflow workflows/hospital-whatsapp-inbound.json está activo en n8n como POST en esa ruta y responde al número de prueba. La WABA 1177236148004575 está suscrita a la app ChatBot Hospitalario. El flujo usa Crypto v2 con HMAC SHA256 sobre el cuerpo original y las credenciales de n8n. No guardar secretos ni archivos de claves privadas en Git. El nodo de envío de WhatsApp está habilitado.
 
 El filtro procesa solo texto de hasta 500 caracteres del Phone Number ID configurado. Descarta estados y adjuntos. Cada mensaje tiene un identificador técnico propio. No incluye memoria del navegador, formulario ni confirmación de citas. El flujo no guarda ejecuciones y solo persiste huellas de identificadores en la tabla de deduplicación. Las huellas anteriores a ocho días se limpian al recibir mensajes. La confirmación HTTP precede al procesamiento. Un fallo posterior no genera reintento automático de respuesta. Utilizar exclusivamente el canal de prueba y datos sintéticos.
+
+## Rol conversacional con OmniRoute
+
+El workflow Hospital Demo — Webchat Endpoint recupera y valida la evidencia antes de llamar al nodo Conversational AI - OmniRoute. El modelo aporta un inicio cálido y natural a la respuesta. El nodo de composición exige que incluya la evidencia completa sin alterar nombres, cifras, teléfonos, correo, horarios ni listas; si falta o falla la llamada, n8n conserva la respuesta factual original.
+
+La capa de IA omite preguntas clínicas o de emergencia, disponibilidad, mensajes con datos personales, consultas sobre profesionales identificados y entradas que no pasan el filtro local. Esos mensajes no se envían al modelo. WhatsApp usa el mismo endpoint que webchat, por lo que ambos canales reciben la capa conversacional. No se persiste historial conversacional.
