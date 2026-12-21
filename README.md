@@ -69,7 +69,7 @@ Ejecutar `python3 tests/webchat.py` desde el repositorio para verificar las resp
 
 ## Búsqueda híbrida y Omni Route
 
-El chat prioriza las reglas SQL. Si no hay coincidencia, cinco temas administrativos admiten variantes como «mapa», «número para marcar», «cuándo atienden», «pedir turno» y «quiero escribirles». Solo se envían temas predefinidos y claves y títulos institucionales a Omni Route. Las preguntas libres sin tema reconocido reciben la respuesta de respaldo.
+El chat prioriza las reglas SQL. Si no hay coincidencia, cinco temas administrativos admiten variantes como «mapa», «número para marcar», «cuándo atienden», «pedir turno» y «quiero escribirles». Para la búsqueda vectorial se envían temas predefinidos, claves y títulos institucionales a Omni Route. Las preguntas sin coincidencia pueden pasar al clasificador administrativo descrito abajo.
 
 Gemini genera vectores de 3072 dimensiones mediante `gemini/gemini-embedding-2`. La función de pgvector selecciona hasta tres candidatos con similitud mínima de 0.60. El modelo `groq/openai/gpt-oss-20b` elige una clave. El chat valida que coincida con el tema y devuelve el contenido institucional. Ante errores o evidencia insuficiente, deriva al contacto institucional.
 
@@ -77,7 +77,7 @@ La conexión activa de n8n tiene pgvector en el esquema extensions. Para recrear
 
 - [Indexación manual](https://dev-services.tail180342.ts.net/workflow/DvfcKSTT5YO2BrnH) procesa solo documentos nuevos o modificados. Se indexaron 47 documentos. Dos pendientes de validación se excluyen de la recuperación vectorial.
 - [Consulta de temas](https://dev-services.tail180342.ts.net/workflow/y5BP2fvCw1AXbAeb) es un flujo auxiliar inactivo. La ruta activa de webchat incorpora la recuperación directamente.
-- `python3 tests/webchat.py` ejecuta 34 consultas sintéticas. Algunas usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
+- `python3 tests/webchat.py` ejecuta 44 consultas sintéticas. Algunas usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
 
 ## Directorio y servicios · 20 de diciembre de 2026
 
@@ -98,3 +98,19 @@ Prueba manual: preguntar por Cardiología, luego «¿Quiénes atienden?», «¿Y
 Aplicar `sql/005_consultation_hours.sql` después de 004. El 20 de diciembre de 2026 se verificó el campo Horario de consulta de cada una de las 83 fichas. La URL se conserva internamente para trazabilidad. Un perfil nuevo sin horario verificado debe mostrar que falta esa información. Confirmar con recepción la vigencia y disponibilidad. Ante nombres ambiguos se pide una aclaración.
 
 Para dos o más temas administrativos (teléfono, correo, dirección y horario general), SQL recupera los registros activos y sus conceptos en orden. El modelo recibe únicamente las palabras administrativas reconocidas y un conjunto fijo de claves. El flujo valida las frases de introducción y completa los valores con los registros originales. Si falla el modelo, utiliza los títulos de los registros. Cuando se pide el horario de un profesional junto con datos de contacto, SQL recupera la ficha y el modelo recibe solo conceptos administrativos como «horario profesional» y «dirección». El nombre y el horario se insertan en n8n. Las preguntas de disponibilidad se derivan al hospital.
+
+## Clasificación administrativa de preguntas sin coincidencia
+
+Tras las reglas SQL y la búsqueda semántica, el flujo puede enviar a Omni Route la pregunta normalizada completa si tiene de 2 a 26 palabras, hasta 180 caracteres y todas sus palabras pertenecen al vocabulario administrativo del nodo Search Hospital Knowledge. Se excluyen números, caracteres no autorizados y coincidencias de profesionales y especialidades del directorio. La llamada no incluye historial ni identificador de sesión. El filtro no sustituye la anonimización. Seguir usando exclusivamente datos sintéticos.
+
+El clasificador devuelve una etiqueta. PostgreSQL valida la etiqueta y obtiene datos activos de ubicación, teléfono, correo, horario general, solicitud simulada, especialidades o servicios. CLARIFY pide precisión. Los errores y etiquetas desconocidas activan la respuesta de respaldo. La respuesta JSON incorpora action con valor vacío o `offer_appointment`. Esta última permite abrir el formulario por botón o confirmación en el turno siguiente. La escritura requiere el envío explícito del formulario.
+
+Ejecutar `python3 tests/webchat.py` y `python3 tests/directory.py`. En el repositorio web, con Chrome y Playwright disponibles y el HTML servido en localhost:8080, ejecutar `node tests/conversation.cjs`. Esta prueba bloquea el envío de solicitudes. Las pruebas de clasificación consumen cuota y pueden variar si cambia el modelo.
+
+## WhatsApp de prueba
+
+Meta aceptó el GET de verificación en https://n8n-wa-hook.elvindev.com/webhook/hospital-whatsapp. Mantener activo hospital-whatsapp-verify. La verificación de la URL no suscribe el campo messages por sí sola.
+
+El archivo workflows/hospital-whatsapp-inbound.json es una plantilla inactiva de POST en esa misma ruta. La tabla sql/006_whatsapp_receipts.sql ya se aplicó en la demo. El flujo usa Crypto v2 con HMAC SHA256 sobre el cuerpo original. Requiere una credencial Crypto con HMAC Secret de la aplicación, la credencial WhatsApp Business Cloud autorizada y el Phone Number ID de prueba en Text events y WhatsApp test reply. Sustituir los marcadores de IDs antes de importar. No guardar secretos en Git. El nodo de envío está deshabilitado.
+
+El filtro procesa solo texto de hasta 500 caracteres del Phone Number ID configurado. Descarta estados y adjuntos. Cada mensaje tiene un identificador técnico propio. No incluye memoria del navegador, formulario ni confirmación de citas. El flujo no guarda ejecuciones y solo persiste huellas de identificadores en la tabla de deduplicación. Las huellas anteriores a ocho días se limpian al recibir mensajes. La confirmación HTTP precede al procesamiento. Un fallo posterior no genera reintento automático de respuesta. Utilizar exclusivamente el canal de prueba y datos sintéticos.

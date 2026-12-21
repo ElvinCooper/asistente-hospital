@@ -37,12 +37,25 @@ for message, expected in [
     ("horario de Dr. Ruber Alexander Medina Mota y teléfono", "349-0022"),
     ("horario y correo de Dra. Desconocida", "nombre y el apellido"),
     ("emergencia horario Dra. Mireya Jass y teléfono", "24 horas"),
+    ("¿En qué zona se encuentran?", "Circunvalación"),
+    ("Necesito comunicarme por voz", "349-0022"),
+    ("¿A qué hora empiezan a recibir pacientes?", "8:00"),
+    ("Me gustaría separar un espacio para consulta", "simulada"),
+    ("¿Qué áreas médicas tienen?", "Urología"),
+    ("¿Qué tipos de estudios realizan?", "Rayos X"),
+    ("¿Me puedes orientar?", "Qué información buscas"),
+    ("¿Cómo envío un mensaje?", "Qué información buscas"),
+    ("Me duele el pecho", "24 horas"),
+    ("Mi nombre es Paciente Demo 123", "No encuentro"),
     ("xyz", "No encuentro"),
 ]:
     data = dict(channel="web", sessionId="demo-check", message=message)
     request = Request(URL, json.dumps(data).encode(), {"Content-Type": "application/json"})
     with urlopen(request, timeout=45) as response:
-        answer = json.load(response)["reply"]
+        result = json.load(response)
+        answer = result["reply"]
+        assert result["sessionId"] == data["sessionId"]
+        assert result.get("action") == ("offer_appointment" if message == "Me gustaría separar un espacio para consulta" else ""), (message, result.get("action"))
     assert expected in answer and "Recomendar" not in answer and "No afirmar" not in answer
     if expected == "8:00":
         assert "emergencia" not in answer.lower()

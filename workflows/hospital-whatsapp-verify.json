@@ -1,0 +1,181 @@
+{
+  "name": "Hospital Demo — WhatsApp Verification",
+  "nodes": [
+    {
+      "id": "c70df8eb-3521-41d5-935c-3f78f2b05da7",
+      "name": "Verify Meta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "hospital-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7c12f3b8-303a-4d06-88ac-6fbbda126c6f"
+    },
+    {
+      "id": "393eddd4-3b8c-45ea-ad70-dc1d7094342a",
+      "name": "Hash verification token",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "value": "={{ String($json.query['hub.verify_token'] || 'missing') }}",
+        "dataPropertyName": "tokenDigest",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "54b83ae1-194c-47ac-bac9-ff9bf5593b09",
+      "name": "Valid subscription",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        450,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1806ea3e-8ac4-4922-9522-e20cc22a2c1e",
+              "leftValue": "={{ $json.tokenDigest === 'a7c6ce59942520e6b7a7577cd2ad8b77ae48490fd4c9046b4334279528388c03' && $('Verify Meta').first().json.query['hub.mode'] === 'subscribe' && /^[0-9]{1,64}$/.test($('Verify Meta').first().json.query['hub.challenge'] || '') && typeof $('Verify Meta').first().json.query['hub.challenge'] === 'string' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "40d979cf-ba1b-4f84-9d87-0d26fcffe48f",
+      "name": "Echo challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        700,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Verify Meta').first().json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "590b18e4-91df-4367-b09f-f09be518fe27",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        700,
+        120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Verify Meta": {
+      "main": [
+        [
+          {
+            "node": "Hash verification token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash verification token": {
+      "main": [
+        [
+          {
+            "node": "Valid subscription",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid subscription": {
+      "main": [
+        [
+          {
+            "node": "Echo challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  },
+  "active": true
+}

@@ -1,0 +1,754 @@
+{
+  "id": "42xVlEwQVPykiYea",
+  "name": "Hospital Demo — WhatsApp Inbound",
+  "description": null,
+  "active": true,
+  "activeVersionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+  "createdAt": "2026-12-20T21:52:49.385Z",
+  "updatedAt": "2026-12-20T21:54:12.596Z",
+  "isArchived": false,
+  "versionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+  "versionCounter": 2,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "5fd4e2d5-27ff-4804-9d5b-21ce6e20dda0",
+      "name": "Meta POST",
+      "webhookId": "034d8923-237f-48e6-bc1f-eeb6c5b732f0",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hospital-whatsapp-inbound",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "628bf9fb-ade8-4d8d-a940-54ce2124a6b7",
+      "name": "Authenticate raw body",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "LH6RcjBzFZ2OKBdC",
+          "name": "Meta Hospital Firma"
+        }
+      }
+    },
+    {
+      "id": "5416cf63-7283-4c60-89b2-8224455c0ddb",
+      "name": "Valid signature",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        450,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bf710516-8ab4-4026-b080-b2a482fadb23",
+              "leftValue": "={{ typeof $json.headers['x-hub-signature-256']==='string' && /^[a-f0-9]{64}$/.test($json.signature) && $json.headers['x-hub-signature-256'] === 'sha256='+$json.signature }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "54f7239c-ad0f-4d5a-a2a6-2afb9798bd75",
+      "name": "Acknowledge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        700,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "EVENT_RECEIVED",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "c31ecb1d-95dc-4d1c-87c7-28404672b217",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        700,
+        120
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "f7852e2c-b5c4-4428-bbbe-ffe42b11d3e7",
+      "name": "Text events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "\nconst body=$input.first().json.body;\nif(body?.object!=='whatsapp_business_account'||!Array.isArray(body.entry)) return [];\nconst items=[],seen=new Set();\nfor(const entry of body.entry){\n  if(!Array.isArray(entry?.changes)) continue;\n  for(const change of entry.changes){\n    const value=change?.value;\n    if(change?.field!=='messages'||value?.messaging_product!=='whatsapp'||value.metadata?.phone_number_id!=='1510983882098974'||!Array.isArray(value.messages))continue;\n    for(const m of value.messages){\n      if(m?.type!=='text'||typeof m.text?.body!=='string'||!m.text.body.trim()||m.text.body.length>500) continue;\n      if(typeof m.from!=='string'||!/^[0-9]{7,15}$/.test(m.from)||typeof m.id!=='string'||!/^wamid\\.[A-Za-z0-9_+/=.-]{4,300}$/.test(m.id)||seen.has(m.id)) continue;\n      seen.add(m.id);\n      items.push({json:{id:m.id,recipient:m.from,text:m.text.body.trim()},pairedItem:{item:0}});\n    }\n  }\n}\nreturn items;\n"
+      }
+    },
+    {
+      "id": "b83fa9ea-9570-45fa-b28a-8bcb0182967c",
+      "name": "Message fingerprint",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        1130,
+        -120
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "value": "={{ $json.id }}",
+        "dataPropertyName": "fingerprint",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "5e725a42-872a-4756-9bd4-6a92dcc75766",
+      "name": "Deduplicate",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1350,
+        -120
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH purge AS (\n DELETE FROM demo_hospital.whatsapp_receipts WHERE received_at < now()-interval '8 days' AND fingerprint <> $1\n)\nINSERT INTO demo_hospital.whatsapp_receipts(fingerprint) VALUES ($1)\nON CONFLICT (fingerprint) DO UPDATE SET received_at=now()\nWHERE demo_hospital.whatsapp_receipts.received_at < now()-interval '8 days'\nRETURNING fingerprint",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$json.fingerprint] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "c2O1ISzCFcH8XsLT",
+          "name": "Postgres hospital demo"
+        }
+      }
+    },
+    {
+      "id": "4772b4b2-3efb-4df1-b298-801b39d70f58",
+      "name": "Shared assistant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1570,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/hospital-webchat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({channel:'whatsapp',sessionId:'wa-'+$json.fingerprint,message:$('Text events').item.json.text}) }}",
+        "options": {
+          "timeout": 40000
+        }
+      }
+    },
+    {
+      "id": "8df86964-5d55-46fc-a3df-5d1b5def5748",
+      "name": "WhatsApp test reply",
+      "webhookId": "48c893e0-8c49-4c93-b597-1379a75fab4c",
+      "disabled": false,
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        1810,
+        -120
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "1510983882098974",
+        "recipientPhoneNumber": "={{ $('Text events').item.json.recipient }}",
+        "messageType": "text",
+        "textBody": "={{ 'Demo no oficial de ElvinDev · Solo datos ficticios.\\n\\n'+$json.reply }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "whatsAppApi": {
+          "id": "JxnjZ55Wq1jppFZo",
+          "name": "WhatsApp Hospital Demo"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Meta POST": {
+      "main": [
+        [
+          {
+            "node": "Authenticate raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authenticate raw body": {
+      "main": [
+        [
+          {
+            "node": "Valid signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid signature": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge": {
+      "main": [
+        [
+          {
+            "node": "Text events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text events": {
+      "main": [
+        [
+          {
+            "node": "Message fingerprint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message fingerprint": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Shared assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shared assistant": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp test reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "pinData": null,
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "42xVlEwQVPykiYea",
+      "projectId": "3dOwFBI75GocNPuO",
+      "project": {
+        "id": "3dOwFBI75GocNPuO",
+        "name": "Elvin Cooper <ing.elvin01cooper@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "46b2e51a-d53a-4a51-97a5-a8c044bc0e79",
+        "createdAt": "2026-11-04T03:28:16.715Z",
+        "updatedAt": "2026-11-04T05:44:01.048Z"
+      },
+      "createdAt": "2026-12-20T21:52:49.385Z",
+      "updatedAt": "2026-12-20T21:52:49.385Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+    "workflowId": "42xVlEwQVPykiYea",
+    "nodes": [
+      {
+        "id": "5fd4e2d5-27ff-4804-9d5b-21ce6e20dda0",
+        "name": "Meta POST",
+        "webhookId": "034d8923-237f-48e6-bc1f-eeb6c5b732f0",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "hospital-whatsapp-inbound",
+          "responseMode": "responseNode",
+          "options": {
+            "rawBody": true
+          }
+        }
+      },
+      {
+        "id": "628bf9fb-ade8-4d8d-a940-54ce2124a6b7",
+        "name": "Authenticate raw body",
+        "type": "n8n-nodes-base.crypto",
+        "typeVersion": 2,
+        "position": [
+          220,
+          0
+        ],
+        "parameters": {
+          "action": "hmac",
+          "type": "SHA256",
+          "binaryData": true,
+          "binaryPropertyName": "data",
+          "dataPropertyName": "signature",
+          "encoding": "hex"
+        },
+        "credentials": {
+          "crypto": {
+            "id": "LH6RcjBzFZ2OKBdC",
+            "name": "Meta Hospital Firma"
+          }
+        }
+      },
+      {
+        "id": "5416cf63-7283-4c60-89b2-8224455c0ddb",
+        "name": "Valid signature",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          450,
+          0
+        ],
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "bf710516-8ab4-4026-b080-b2a482fadb23",
+                "leftValue": "={{ typeof $json.headers['x-hub-signature-256']==='string' && /^[a-f0-9]{64}$/.test($json.signature) && $json.headers['x-hub-signature-256'] === 'sha256='+$json.signature }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "54f7239c-ad0f-4d5a-a2a6-2afb9798bd75",
+        "name": "Acknowledge",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          700,
+          -120
+        ],
+        "parameters": {
+          "respondWith": "text",
+          "responseBody": "EVENT_RECEIVED",
+          "options": {
+            "responseCode": 200,
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Content-Type",
+                  "value": "text/plain; charset=utf-8"
+                },
+                {
+                  "name": "Cache-Control",
+                  "value": "no-store"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "c31ecb1d-95dc-4d1c-87c7-28404672b217",
+        "name": "Reject",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          700,
+          120
+        ],
+        "parameters": {
+          "respondWith": "text",
+          "responseBody": "Forbidden",
+          "options": {
+            "responseCode": 403,
+            "responseHeaders": {
+              "entries": [
+                {
+                  "name": "Content-Type",
+                  "value": "text/plain; charset=utf-8"
+                },
+                {
+                  "name": "Cache-Control",
+                  "value": "no-store"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "f7852e2c-b5c4-4428-bbbe-ffe42b11d3e7",
+        "name": "Text events",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          920,
+          -120
+        ],
+        "parameters": {
+          "jsCode": "\nconst body=$input.first().json.body;\nif(body?.object!=='whatsapp_business_account'||!Array.isArray(body.entry)) return [];\nconst items=[],seen=new Set();\nfor(const entry of body.entry){\n  if(!Array.isArray(entry?.changes)) continue;\n  for(const change of entry.changes){\n    const value=change?.value;\n    if(change?.field!=='messages'||value?.messaging_product!=='whatsapp'||value.metadata?.phone_number_id!=='1510983882098974'||!Array.isArray(value.messages))continue;\n    for(const m of value.messages){\n      if(m?.type!=='text'||typeof m.text?.body!=='string'||!m.text.body.trim()||m.text.body.length>500) continue;\n      if(typeof m.from!=='string'||!/^[0-9]{7,15}$/.test(m.from)||typeof m.id!=='string'||!/^wamid\\.[A-Za-z0-9_+/=.-]{4,300}$/.test(m.id)||seen.has(m.id)) continue;\n      seen.add(m.id);\n      items.push({json:{id:m.id,recipient:m.from,text:m.text.body.trim()},pairedItem:{item:0}});\n    }\n  }\n}\nreturn items;\n"
+        }
+      },
+      {
+        "id": "b83fa9ea-9570-45fa-b28a-8bcb0182967c",
+        "name": "Message fingerprint",
+        "type": "n8n-nodes-base.crypto",
+        "typeVersion": 1,
+        "position": [
+          1130,
+          -120
+        ],
+        "parameters": {
+          "action": "hash",
+          "type": "SHA256",
+          "value": "={{ $json.id }}",
+          "dataPropertyName": "fingerprint",
+          "encoding": "hex"
+        }
+      },
+      {
+        "id": "5e725a42-872a-4756-9bd4-6a92dcc75766",
+        "name": "Deduplicate",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.8,
+        "position": [
+          1350,
+          -120
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH purge AS (\n DELETE FROM demo_hospital.whatsapp_receipts WHERE received_at < now()-interval '8 days' AND fingerprint <> $1\n)\nINSERT INTO demo_hospital.whatsapp_receipts(fingerprint) VALUES ($1)\nON CONFLICT (fingerprint) DO UPDATE SET received_at=now()\nWHERE demo_hospital.whatsapp_receipts.received_at < now()-interval '8 days'\nRETURNING fingerprint",
+          "options": {
+            "queryBatching": "independently",
+            "queryReplacement": "={{ [$json.fingerprint] }}"
+          }
+        },
+        "credentials": {
+          "postgres": {
+            "id": "c2O1ISzCFcH8XsLT",
+            "name": "Postgres hospital demo"
+          }
+        }
+      },
+      {
+        "id": "4772b4b2-3efb-4df1-b298-801b39d70f58",
+        "name": "Shared assistant",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1570,
+          -120
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://127.0.0.1:5678/webhook/hospital-webchat",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({channel:'whatsapp',sessionId:'wa-'+$json.fingerprint,message:$('Text events').item.json.text}) }}",
+          "options": {
+            "timeout": 40000
+          }
+        }
+      },
+      {
+        "id": "8df86964-5d55-46fc-a3df-5d1b5def5748",
+        "name": "WhatsApp test reply",
+        "webhookId": "48c893e0-8c49-4c93-b597-1379a75fab4c",
+        "disabled": false,
+        "type": "n8n-nodes-base.whatsApp",
+        "typeVersion": 1.1,
+        "position": [
+          1810,
+          -120
+        ],
+        "parameters": {
+          "resource": "message",
+          "operation": "send",
+          "phoneNumberId": "1510983882098974",
+          "recipientPhoneNumber": "={{ $('Text events').item.json.recipient }}",
+          "messageType": "text",
+          "textBody": "={{ 'Demo no oficial de ElvinDev · Solo datos ficticios.\\n\\n'+$json.reply }}",
+          "additionalFields": {}
+        },
+        "credentials": {
+          "whatsAppApi": {
+            "id": "JxnjZ55Wq1jppFZo",
+            "name": "WhatsApp Hospital Demo"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Meta POST": {
+        "main": [
+          [
+            {
+              "node": "Authenticate raw body",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Authenticate raw body": {
+        "main": [
+          [
+            {
+              "node": "Valid signature",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Valid signature": {
+        "main": [
+          [
+            {
+              "node": "Acknowledge",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Reject",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Acknowledge": {
+        "main": [
+          [
+            {
+              "node": "Text events",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Text events": {
+        "main": [
+          [
+            {
+              "node": "Message fingerprint",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Message fingerprint": {
+        "main": [
+          [
+            {
+              "node": "Deduplicate",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Deduplicate": {
+        "main": [
+          [
+            {
+              "node": "Shared assistant",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Shared assistant": {
+        "main": [
+          [
+            {
+              "node": "WhatsApp test reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Elvin Cooper",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-12-20T21:54:12.601Z",
+    "updatedAt": "2026-12-20T21:54:12.601Z",
+    "workflowPublishHistory": [
+      {
+        "id": 140,
+        "workflowId": "42xVlEwQVPykiYea",
+        "versionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+        "event": "activated",
+        "userId": "46b2e51a-d53a-4a51-97a5-a8c044bc0e79",
+        "createdAt": "2026-12-20T21:54:12.958Z"
+      },
+      {
+        "id": 141,
+        "workflowId": "42xVlEwQVPykiYea",
+        "versionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+        "event": "deactivated",
+        "userId": "46b2e51a-d53a-4a51-97a5-a8c044bc0e79",
+        "createdAt": "2026-12-20T21:54:13.270Z"
+      },
+      {
+        "id": 142,
+        "workflowId": "42xVlEwQVPykiYea",
+        "versionId": "fd7abc62-23c1-4c50-bf72-228f9b698276",
+        "event": "activated",
+        "userId": "46b2e51a-d53a-4a51-97a5-a8c044bc0e79",
+        "createdAt": "2026-12-20T21:54:13.270Z"
+      }
+    ]
+  },
+  "parentFolder": null
+}
