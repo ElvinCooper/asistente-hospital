@@ -33,7 +33,7 @@ El seed identifica los datos como publicados en el sitio y no validados operativ
 
 ## Solicitud de cita simulada
 
-Workflow de n8n: [Hospital Demo — Appointment Request](https://dev-services.tail180342.ts.net/workflow/lnli4y51h2gWceCn). Está activo y permite CORS solo desde `http://localhost:8080`. El frontend puede enviar `POST https://dev-services.tail180342.ts.net/webhook/hospital-appointment-request` con:
+Workflow de n8n: [Hospital Demo — Appointment Request](https://dev-services.tail180342.ts.net/workflow/e9yh7TTWUSa7slWG). Está activo y permite CORS solo desde `http://localhost:8080`. El frontend puede enviar `POST https://dev-services.tail180342.ts.net/webhook/hospital-appointment-request` con:
 
 ```json
 {
@@ -87,7 +87,7 @@ El chat busca por especialidad o por dos palabras del nombre de al menos cuatro 
 
 ## Directorio y contexto de la sesión web
 
-El flujo [Public Directory](https://dev-services.tail180342.ts.net/workflow/lidB7gMkE3u4fi1c) responde a GET /webhook/hospital-directory con una lista directory de objetos specialty y doctors. Se consultan solo los departamentos activos no pendientes de validación y los nombres públicos. El origen del navegador para la demo es http://localhost:8080.
+El flujo [Public Directory](https://dev-services.tail180342.ts.net/workflow/nZznWex6peyFhvh1) responde a GET /webhook/hospital-directory con una lista directory de objetos specialty y doctors. Se consultan solo los departamentos activos no pendientes de validación y los nombres públicos. El origen del navegador para la demo es http://localhost:8080.
 
 La interfaz guarda temporalmente en memoria la última especialidad y el profesional seleccionado. El contexto vence a los 15 minutos desde la selección y se borra al recargar o iniciar una nueva conversación. No se envía el historial a un modelo. El formulario permite omitir el profesional. No ofrece disponibilidad real.
 

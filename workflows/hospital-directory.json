@@ -16,7 +16,7 @@
         "path": "hospital-directory",
         "responseMode": "lastNode",
         "options": {
-          "allowedOrigins": "http://localhost:8080"
+          "allowedOrigins": "http://localhost:8080,https://elvin-cooper.tail180342.ts.net"
         }
       }
     },
@@ -61,5 +61,6 @@
     "saveDataSuccessExecution": "none",
     "executionOrder": "v1"
   },
-  "active": true
+  "active": true,
+  "id": "nZznWex6peyFhvh1"
 }

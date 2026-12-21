@@ -16,7 +16,7 @@
         "authentication": "none",
         "responseMode": "responseNode",
         "options": {
-          "allowedOrigins": "http://localhost:8080"
+          "allowedOrigins": "http://localhost:8080,https://elvin-cooper.tail180342.ts.net"
         }
       },
       "webhookId": "afe3703c-d4d0-4fda-a58f-3e9f8e17d658"
@@ -289,5 +289,6 @@
     "executionOrder": "v1",
     "availableInMCP": true
   },
-  "active": true
+  "active": true,
+  "id": "e9yh7TTWUSa7slWG"
 }
