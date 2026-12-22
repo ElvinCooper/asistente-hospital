@@ -63,3 +63,11 @@ assert.match(input('¿A qué hora atiende la número 9?').reply,/no aparece/);
 assert.match(input('¿A qué hora atiende la número 3?','b').reply,/especialidad/);
 assert.equal(input('¿A qué hora abre el hospital?').message,'¿A qué hora abre el hospital?');
 console.log('OK: referencias dentro de preguntas, apellidos, cupos y horarios.');
+
+output(input('2'),'Dra. Ana Díaz · Pediatría');
+assert.equal(input('¿Cuál es su horario y dónde queda el hospital?').message,'horario de Dra. Ana Díaz y dirección');
+assert.match(input('¿Y hay cupo con ella este viernes?').reply,/este viernes.*Ana Díaz/);
+assert.equal(input('¿Qué días consulta la primera y cuál es el teléfono?').message,'horario de Dra. Ana Pérez y teléfono');
+assert.equal(input('¿Me da la dirección y el horario de la número 3?').selected,'Dra. Glendy Ejemplo');
+assert.equal(input('¿Cuál es el horario general del hospital?').selected,'');
+console.log('OK: horarios combinados, dirección y días concretos.');
