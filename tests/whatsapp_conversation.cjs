@@ -50,3 +50,16 @@ for(const question of ['Mi niño tiene fiebre, ¿qué medicamento le doy?','¿Ti
 assert.match(input('- Excelente, muchas gracias por la información.\n- Feliz noche.').reply,/feliz noche/);
 assert.equal(state.waSessions['a'.repeat(64)],undefined);
 console.log('OK: búsquedas pediátricas, contexto clínico y despedida combinada.');
+
+output(input('Pediatría'),'• Dra. Ana Pérez\n• Dra. Ana Díaz\n• Dra. Glendy Ejemplo','Pediatría');
+assert.equal(input('¿A qué hora atiende la número 3?').selected,'Dra. Glendy Ejemplo');
+assert.match(input('¿Y la Dra. Ana?').reply,/Pérez[\s\S]+Díaz/);
+assert.equal(input('La de apellido Díaz, por favor').selected,'Dra. Ana Díaz');
+output(input('2'),'Dra. Ana Díaz · Pediatría');
+assert.match(input('¿Y ella atiende mañana?').reply,/mañana con la Dra. Ana Díaz/);
+assert.match(input('¿Tiene cupo la número 3 para mañana?').reply,/mañana con la Dra. Glendy/);
+assert.equal(input('¿Qué días consulta la Dra. Pérez?').selected,'Dra. Ana Pérez');
+assert.match(input('¿A qué hora atiende la número 9?').reply,/no aparece/);
+assert.match(input('¿A qué hora atiende la número 3?','b').reply,/especialidad/);
+assert.equal(input('¿A qué hora abre el hospital?').message,'¿A qué hora abre el hospital?');
+console.log('OK: referencias dentro de preguntas, apellidos, cupos y horarios.');
