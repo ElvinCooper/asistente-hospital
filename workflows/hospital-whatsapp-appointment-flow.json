@@ -1,0 +1,103 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "APPOINTMENT_REQUEST",
+      "title": "Solicitar una cita",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Solicitud de cita"
+          },
+          {
+            "type": "TextBody",
+            "text": "Indica la especialidad, el profesional (opcional), la fecha y la hora que prefieres. Esto envía una solicitud pendiente; no confirma una cita ni disponibilidad."
+          },
+          {
+            "type": "Form",
+            "name": "appointment_form",
+            "children": [
+              {
+                "type": "Dropdown",
+                "name": "specialty",
+                "label": "Especialidad",
+                "required": true,
+                "data-source": [
+                  { "id": "anestesiologia", "title": "Anestesiología" },
+                  { "id": "angiologia", "title": "Angiología" },
+                  { "id": "cardiologia", "title": "Cardiología" },
+                  { "id": "cirugia", "title": "Cirugía" },
+                  { "id": "dermatologia", "title": "Dermatología" },
+                  { "id": "diabetologia", "title": "Diabetología" },
+                  { "id": "epidemiologia", "title": "Epidemiología" },
+                  { "id": "gastroenterologia", "title": "Gastroenterología" },
+                  { "id": "geriatria", "title": "Geriatría" },
+                  { "id": "ginecologia", "title": "Ginecología" },
+                  { "id": "hematologia", "title": "Hematología" },
+                  { "id": "medicina_familiar", "title": "Medicina Familiar" },
+                  { "id": "medicina_intensiva", "title": "Medicina Intensiva" },
+                  { "id": "medicina_interna", "title": "Medicina Interna" },
+                  { "id": "nefrologia", "title": "Nefrología" },
+                  { "id": "neumologia", "title": "Neumología" },
+                  { "id": "neurocirugia", "title": "Neurocirugía" },
+                  { "id": "neurologia", "title": "Neurología" },
+                  { "id": "nutricion", "title": "Nutrición" },
+                  { "id": "odontologia", "title": "Odontología" },
+                  { "id": "oftalmologia", "title": "Oftalmología" },
+                  { "id": "ortopedia", "title": "Ortopedia" },
+                  { "id": "otorrinolaringologia", "title": "Otorrinolaringología" },
+                  { "id": "patologia", "title": "Patología" },
+                  { "id": "pediatria", "title": "Pediatría" },
+                  { "id": "psicologia", "title": "Psicología" },
+                  { "id": "reumatologia", "title": "Reumatología" },
+                  { "id": "urologia", "title": "Urología" }
+                ]
+              },
+              {
+                "type": "TextInput",
+                "name": "doctor",
+                "label": "Médico (opcional)",
+                "input-type": "text"
+              },
+              {
+                "type": "TextInput",
+                "name": "requested_date",
+                "label": "Fecha preferida (AAAA-MM-DD)",
+                "input-type": "text",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "helper-text": "Ejemplo: 2027-01-15",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "requested_time",
+                "label": "Hora preferida (HH:MM)",
+                "input-type": "text",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "helper-text": "Usa formato de 24 horas; ejemplo: 10:00",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": "Footer",
+            "label": "Enviar solicitud",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "specialty": "${form.specialty}",
+                "doctor": "${form.doctor}",
+                "requested_date": "${form.requested_date}",
+                "requested_time": "${form.requested_time}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

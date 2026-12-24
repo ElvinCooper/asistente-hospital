@@ -148,7 +148,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst body=$input.first().json.body;\nif(body?.object!=='whatsapp_business_account'||!Array.isArray(body.entry)) return [];\nconst items=[],seen=new Set();\nfor(const entry of body.entry){\n  if(!Array.isArray(entry?.changes)) continue;\n  for(const change of entry.changes){\n    const value=change?.value;\n    if(change?.field!=='messages'||value?.messaging_product!=='whatsapp'||value.metadata?.phone_number_id!=='1510983882098974'||!Array.isArray(value.messages))continue;\n    for(const m of value.messages){\n      if(m?.type!=='text'||typeof m.text?.body!=='string'||!m.text.body.trim()||m.text.body.length>500) continue;\n      if(typeof m.from!=='string'||!/^[0-9]{7,15}$/.test(m.from)||typeof m.id!=='string'||!/^wamid\\.[A-Za-z0-9_+/=.-]{4,300}$/.test(m.id)||seen.has(m.id)) continue;\n      seen.add(m.id);\n      items.push({json:{id:m.id,recipient:m.from,text:m.text.body.trim()},pairedItem:{item:0}});\n    }\n  }\n}\nreturn items;\n"
+        "jsCode": "\nconst body=$input.first().json.body;\nif(body?.object!=='whatsapp_business_account'||!Array.isArray(body.entry)) return [];\nconst items=[],seen=new Set();\nconst specialtyNames={\n  anestesiologia:'Anestesiología', angiologia:'Angiología', cardiologia:'Cardiología', cirugia:'Cirugía',\n  dermatologia:'Dermatología', diabetologia:'Diabetología', epidemiologia:'Epidemiología',\n  gastroenterologia:'Gastroenterología', geriatria:'Geriatría', ginecologia:'Ginecología',\n  hematologia:'Hematología', medicina_familiar:'Medicina Familiar', medicina_intensiva:'Medicina Intensiva',\n  medicina_interna:'Medicina Interna', nefrologia:'Nefrología', neumologia:'Neumología',\n  neurocirugia:'Neurocirugía', neurologia:'Neurología', nutricion:'Nutrición', odontologia:'Odontología',\n  oftalmologia:'Oftalmología', ortopedia:'Ortopedia', otorrinolaringologia:'Otorrinolaringología',\n  patologia:'Patología', pediatria:'Pediatría', psicologia:'Psicología', reumatologia:'Reumatología', urologia:'Urología'\n};\nfor(const entry of body.entry){\n  if(!Array.isArray(entry?.changes)) continue;\n  for(const change of entry.changes){\n    const value=change?.value;\n    if(change?.field!=='messages'||value?.messaging_product!=='whatsapp'||value.metadata?.phone_number_id!=='1510983882098974'||!Array.isArray(value.messages))continue;\n    for(const m of value.messages){\n      if(typeof m.from!=='string'||!/^[0-9]{7,15}$/.test(m.from)||typeof m.id!=='string'||!/^wamid\\\\.[A-Za-z0-9_+/=.-]{4,300}$/.test(m.id)||seen.has(m.id)) continue;\n      let item;\n      if(m.type==='text'&&typeof m.text?.body==='string'&&m.text.body.trim()&&m.text.body.length<=500){\n        item={id:m.id,recipient:m.from,kind:'text',text:m.text.body.trim()};\n      }else if(m.type==='interactive'&&m.interactive?.type==='nfm_reply'&&typeof m.interactive.nfm_reply?.response_json==='string'){\n        let data;\n        try{data=JSON.parse(m.interactive.nfm_reply.response_json)}catch{continue}\n        const specialty=specialtyNames[String(data.specialty||'')];\n        const date=String(data.requested_date||'');\n        const time=String(data.requested_time||'');\n        const dateOk=/^\\\\d{4}-\\\\d{2}-\\\\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date+'T00:00:00Z'))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;\n        const timeOk=/^(?:[01]\\\\d|2[0-3]):[0-5]\\\\d$/.test(time);\n        const doctor=String(data.doctor||'').trim().slice(0,120);\n        if(!specialty||!dateOk||!timeOk)continue;\n        item={id:m.id,recipient:m.from,kind:'appointment_flow',text:'Solicitud de cita desde WhatsApp',flowData:{specialty,doctor,requested_date:date,requested_time:time}};\n      }else continue;\n      seen.add(m.id);\n      items.push({json:item,pairedItem:{item:0}});\n    }\n  }\n}\nreturn items;\n"
       },
       "id": "f7852e2c-b5c4-4428-bbbe-ffe42b11d3e7",
       "name": "Extraer mensajes de texto",
@@ -318,6 +318,74 @@
         2000,
         -320
       ]
+    },
+    {
+      "id": "ab45a2fa-7af0-4c6f-8d39-f9fe4d679102",
+      "name": "¿Es respuesta de Flow?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1380,
+        650
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "appointment-flow",
+              "leftValue": "={{ $('Extraer mensajes de texto').item.json.kind === 'appointment_flow' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ab45a2fa-7af0-4c6f-8d39-f9fe4d679103",
+      "name": "Registrar solicitud de Flow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/hospital-appointment-request",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({specialty: $('Extraer mensajes de texto').item.json.flowData.specialty, doctor: $('Extraer mensajes de texto').item.json.flowData.doctor, requested_date: $('Extraer mensajes de texto').item.json.flowData.requested_date, requested_time: $('Extraer mensajes de texto').item.json.flowData.requested_time, demo_name: 'Solicitud WhatsApp', demo_contact: 'Canal de prueba'}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "ab45a2fa-7af0-4c6f-8d39-f9fe4d679104",
+      "name": "Preparar confirmación de Flow",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const request=$('Extraer mensajes de texto').item.json.flowData;\nconst result=$json||{};\nif(result.ok!==true||result.status!=='simulada_pendiente')return {json:{reply:'No pude registrar la solicitud en este momento. Inténtalo de nuevo más tarde.'}};\nreturn {json:{reply:'Recibí la solicitud de '+request.specialty+(request.doctor?' con '+request.doctor:'')+' para el '+request.requested_date+' a las '+request.requested_time+'. Queda pendiente de confirmación; todavía no es una cita confirmada.'}};"
+      }
     }
   ],
   "connections": {
@@ -394,17 +462,6 @@
         ]
       ]
     },
-    "Descartar mensajes duplicados": {
-      "main": [
-        [
-          {
-            "node": "Calcular identificador anónimo del remitente",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Consultar asistente del hospital": {
       "main": [
         [
@@ -461,6 +518,57 @@
         [
           {
             "node": "Consultar asistente del hospital",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descartar mensajes duplicados": {
+      "main": [
+        [
+          {
+            "node": "¿Es respuesta de Flow?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es respuesta de Flow?": {
+      "main": [
+        [
+          {
+            "node": "Registrar solicitud de Flow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calcular identificador anónimo del remitente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar solicitud de Flow": {
+      "main": [
+        [
+          {
+            "node": "Preparar confirmación de Flow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar confirmación de Flow": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta por WhatsApp",
             "type": "main",
             "index": 0
           }

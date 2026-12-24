@@ -123,6 +123,16 @@ El workflow workflows/hospital-whatsapp-inbound.json está activo en n8n como PO
 
 El filtro procesa solo texto de hasta 500 caracteres del Phone Number ID configurado. Descarta estados y adjuntos. Cada mensaje tiene un identificador técnico propio. No incluye memoria del navegador, formulario ni confirmación de citas. El flujo no guarda ejecuciones y solo persiste huellas de identificadores en la tabla de deduplicación. Las huellas anteriores a ocho días se limpian al recibir mensajes. La confirmación HTTP precede al procesamiento. Un fallo posterior no genera reintento automático de respuesta. Utilizar exclusivamente el canal de prueba y datos sintéticos.
 
+### Solicitud de cita con WhatsApp Flow
+
+El Flow está definido en [`workflows/hospital-whatsapp-appointment-flow.json`](workflows/hospital-whatsapp-appointment-flow.json). Presenta las especialidades activas, médico opcional, fecha y hora preferidas. No consulta agenda ni muestra horarios disponibles. El texto del formulario aclara que el envío queda pendiente y no confirma una cita.
+
+El workflow de WhatsApp procesa respuestas `interactive.nfm_reply`, valida los campos y llama al workflow [Hospital Demo — Appointment Request](https://dev-services.tail180342.ts.net/workflow/e9yh7TTWUSa7slWG). Para respetar el modo sintético, escribe `Solicitud WhatsApp` y `Canal de prueba` en los campos de nombre y contacto; no almacena el teléfono personal del remitente en la solicitud. El registro queda con estado `simulada_pendiente`.
+
+El Flow `Hospital Appointment Request v1` se creó en Meta como borrador con ID `4725856964399022`; Meta reportó `validation_errors: []`. No se pudo publicar ni enviar: el estado de salud de Meta marca bloqueado el WABA por un problema con el método de pago y el negocio por verificación pendiente y perfil incompleto (nombre legal, país y sitio web). Cuando se resuelvan esos requisitos en Meta Business Suite, publicar el Flow y configurar el envío de su botón desde WhatsApp para iniciar la solicitud. No mandar invitaciones mientras siga bloqueado.
+
+Meta entrega la respuesta completada por el mismo webhook de mensajes; para recibir notificaciones de estado del Flow se puede suscribir también `flows`. Ver [webhooks de WhatsApp Flows](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/flowswebhooks) y [Flow JSON](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/flowjson).
+
 ## Rol conversacional con OmniRoute
 
 El workflow Hospital Demo — Webchat Endpoint recupera y valida la evidencia antes de llamar al nodo Conversational AI - OmniRoute. El modelo aporta un inicio cálido y natural a la respuesta. El nodo de composición exige que incluya la evidencia completa sin alterar nombres, cifras, teléfonos, correo, horarios ni listas; si falta o falla la llamada, n8n conserva la respuesta factual original.
