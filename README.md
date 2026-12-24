@@ -28,8 +28,16 @@ Aplicar en Supabase SQL Editor, en este orden, si se necesita recrear el esquema
 
 1. `sql/001_schema.sql`
 2. `sql/002_seed_knowledge.sql`
+3. `sql/003_embeddings.sql`
+4. `sql/004_directory.sql`
+5. `sql/005_consultation_hours.sql`
+6. `sql/006_whatsapp_receipts.sql`
+7. `sql/007_enable_rls.sql`
+8. `sql/008_studies_and_insurance_demo.sql`
 
 El seed identifica los datos como publicados en el sitio y no validados operativamente. Las solicitudes de cita son ficticias y deben permanecer pendientes de confirmación.
+
+El catálogo de estudios recoge las modalidades que enumera la web pública; no informa pruebas de laboratorio específicas, preparación ni cobertura. La selección de ARS en 008 es ilustrativa y está pendiente de validación con el hospital; no afirma que las acepte ni que un plan cubra un estudio.
 
 ## Solicitud de cita simulada
 
