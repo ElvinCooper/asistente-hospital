@@ -1,0 +1,6 @@
+tunnel: e26a8416-0090-470f-9d39-58385a10e986
+credentials-file: /home/elvindev/.cloudflared/e26a8416-0090-470f-9d39-58385a10e986.json
+ingress:
+  - hostname: hospital.elvindev.com
+    service: http://127.0.0.1:18086
+  - service: http_status:404

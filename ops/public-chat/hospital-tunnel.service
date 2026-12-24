@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare Tunnel hospital.elvindev.com
+Requires=hospital-webchat.service
+After=hospital-webchat.service
+ConditionPathExists=%h/.config/hospital-public/turnstile.env
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared tunnel --config %h/.cloudflared/hospital-webchat.yml run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

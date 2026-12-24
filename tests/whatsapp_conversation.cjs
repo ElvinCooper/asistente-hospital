@@ -5,7 +5,7 @@ const path=require('node:path');
 const file=process.argv[2]||path.join(__dirname,'../workflows/hospital-whatsapp-inbound.json');
 const workflow=JSON.parse(fs.readFileSync(file,'utf8'));
 const make=name=>new Function('$json','$','$getWorkflowStaticData',workflow.nodes.find(n=>n.name===name).parameters.jsCode);
-const before=make('WhatsApp conversation'),after=make('Format WhatsApp answer');
+const before=make('Interpretar mensaje y recuperar contexto'),after=make('Preparar respuesta para WhatsApp');
 const state={};
 function input(text,id='a'){
   return before({senderHash:id.repeat(64)},()=>({item:{json:{text}}}),()=>state).json;

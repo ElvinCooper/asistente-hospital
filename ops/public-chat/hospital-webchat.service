@@ -1,0 +1,14 @@
+[Unit]
+Description=Proxy del asistente hospitalario
+After=network-online.target
+ConditionPathExists=%h/.config/hospital-public/turnstile.env
+
+[Service]
+WorkingDirectory=%h/ia-projects/asistente-hospital/ops/public-chat
+ExecStart=/usr/bin/docker run --rm --name hospital-public --user 1000:1000 --read-only --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 --network host --env-file %h/.config/hospital-public/turnstile.env -v %h/ia-projects/asistente-hospital/ops/public-chat:/app:ro node@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 node /app/server.mjs
+ExecStop=/usr/bin/docker stop hospital-public
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

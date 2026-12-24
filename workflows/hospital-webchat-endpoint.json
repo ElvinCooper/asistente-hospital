@@ -23,7 +23,7 @@
         }
       },
       "id": "a8ba2cd7-fb64-4dbf-b5da-856d088a0b4e",
-      "name": "Webchat Inbound",
+      "name": "Recibir consulta del webchat",
       "webhookId": "965022ce-ebed-4b04-9452-9245a17ad75e",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
@@ -45,7 +45,7 @@
             {
               "id": "sessionId",
               "name": "sessionId",
-              "value": "={{ $('Webchat Inbound').item.json.body.sessionId || '' }}",
+              "value": "={{ $('Recibir consulta del webchat').item.json.body.sessionId || '' }}",
               "type": "string"
             },
             {
@@ -77,7 +77,7 @@
         "options": {}
       },
       "id": "d3ffd6ca-bece-47a9-819e-66e0e59878b5",
-      "name": "Demo Reply",
+      "name": "Preparar respuesta del webchat",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -94,7 +94,7 @@
         }
       },
       "id": "b1e27e44-c65e-4d33-957c-58a007597058",
-      "name": "JSON Response",
+      "name": "Enviar respuesta al navegador",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -112,7 +112,7 @@
         }
       },
       "id": "hospital-knowledge-search",
-      "name": "Search Hospital Knowledge",
+      "name": "Buscar información del hospital",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
@@ -160,7 +160,7 @@
         "options": {}
       },
       "id": "validate-webchat-input",
-      "name": "Validate Webchat Input",
+      "name": "¿Consulta válida?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -189,7 +189,7 @@
         "options": {}
       },
       "id": "invalid-webchat-input",
-      "name": "Invalid Input",
+      "name": "Preparar error de validación",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -206,7 +206,7 @@
         }
       },
       "id": "bad-request-response",
-      "name": "Bad Request Response",
+      "name": "Devolver error al navegador",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -240,7 +240,7 @@
         "options": {}
       },
       "id": "25884f9b-4d34-4cf5-af39-1f9a8643602e",
-      "name": "Needs semantic search",
+      "name": "¿Ampliar búsqueda por significado?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -257,7 +257,7 @@
         }
       },
       "id": "765f4816-797a-4239-bab3-37a540f78207",
-      "name": "Candidates",
+      "name": "Buscar respuestas candidatas",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
@@ -280,14 +280,14 @@
               "id": "matches",
               "name": "matches",
               "type": "array",
-              "value": "={{ ($('Candidates').first().json.candidates || []).filter(c=>c.key === ($json.output || '').trim() && c.key === ({\"Dirección física, calle y ubicación en La Romana\": \"address\", \"teléfono institucional\": \"phone\", \"Horario general de consultas de lunes a viernes\": \"consultation_hours\", \"Solicitud de cita médica simulada\": \"appointment_request\", \"Correo institucional\": \"email\"})[$('Search Hospital Knowledge').first().json.input]) }}"
+              "value": "={{ ($('Buscar respuestas candidatas').first().json.candidates || []).filter(c=>c.key === ($json.output || '').trim() && c.key === ({\"Dirección física, calle y ubicación en La Romana\": \"address\", \"teléfono institucional\": \"phone\", \"Horario general de consultas de lunes a viernes\": \"consultation_hours\", \"Solicitud de cita médica simulada\": \"appointment_request\", \"Correo institucional\": \"email\"})[$('Buscar información del hospital').first().json.input]) }}"
             }
           ]
         },
         "options": {}
       },
       "id": "6ed7e486-c92d-40c8-bd86-a3a83330b583",
-      "name": "Validate evidence",
+      "name": "Validar fuentes de la respuesta",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -321,7 +321,7 @@
         "options": {}
       },
       "id": "4ad91094-a4e4-4159-8b53-3d167d59898f",
-      "name": "Multiple topics",
+      "name": "¿Hay varios temas?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -337,14 +337,14 @@
               "id": "matches",
               "name": "matches",
               "type": "array",
-              "value": "={{ (()=>{\nconst data=$('Search Hospital Knowledge').first().json.fields;\nconst parts=String($json.output||'').trim().split('\\n');\nconst allowed={phone:['Puedes llamar al','El teléfono del hospital es'],email:['Puedes escribir a','El correo del hospital es'],address:['La dirección del hospital es','El hospital está en'],consultation_hours:['Para consultas generales','Sobre el horario de atención']};\nconst lines=data.map((field,i)=>{\n if(field.key==='doctor_hours') return field.content+'\\nConfirma la disponibilidad con el hospital.\\n';\n const [phrase,key]=(parts[i]||'').trim().split(':').map(t=>t.trim());\n const prefix=key===field.key && allowed[field.key]?.includes(phrase) ? phrase : field.title;\n if(data[0].key==='doctor_hours' && field.key==='email') return '• '+(prefix==='Puedes escribir a'?'Puedes escribir al hospital a ':'Correo del hospital: ')+field.content.replace(/\\.$/,'');\n if(data[0].key==='doctor_hours' && field.key==='phone') return '• '+(prefix==='Puedes llamar al'?'Puedes llamar al hospital al ':'Teléfono del hospital: ')+field.content;\n const sep=field.key==='consultation_hours'||prefix===field.title ? ': ' : ' ';\n const value=field.key==='email' ? field.content.replace(/\\.$/,'') : field.content.replace(/^El horario general publicado para consultas es de /,'');\n return '• '+prefix+sep+value;\n});\nreturn [{content:lines.join('\\n')}];\n})() }}"
+              "value": "={{ (()=>{\nconst data=$('Buscar información del hospital').first().json.fields;\nconst parts=String($json.output||'').trim().split('\\n');\nconst allowed={phone:['Puedes llamar al','El teléfono del hospital es'],email:['Puedes escribir a','El correo del hospital es'],address:['La dirección del hospital es','El hospital está en'],consultation_hours:['Para consultas generales','Sobre el horario de atención']};\nconst lines=data.map((field,i)=>{\n if(field.key==='doctor_hours') return field.content+'\\nConfirma la disponibilidad con el hospital.\\n';\n const [phrase,key]=(parts[i]||'').trim().split(':').map(t=>t.trim());\n const prefix=key===field.key && allowed[field.key]?.includes(phrase) ? phrase : field.title;\n if(data[0].key==='doctor_hours' && field.key==='email') return '• '+(prefix==='Puedes escribir a'?'Puedes escribir al hospital a ':'Correo del hospital: ')+field.content.replace(/\\.$/,'');\n if(data[0].key==='doctor_hours' && field.key==='phone') return '• '+(prefix==='Puedes llamar al'?'Puedes llamar al hospital al ':'Teléfono del hospital: ')+field.content;\n const sep=field.key==='consultation_hours'||prefix===field.title ? ': ' : ' ';\n const value=field.key==='email' ? field.content.replace(/\\.$/,'') : field.content.replace(/^El horario general publicado para consultas es de /,'');\n return '• '+prefix+sep+value;\n});\nreturn [{content:lines.join('\\n')}];\n})() }}"
             }
           ]
         },
         "options": {}
       },
       "id": "7da05ef4-fcfe-4939-a40d-9fdd8be953f7",
-      "name": "Check public information",
+      "name": "Verificar información pública",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -378,7 +378,7 @@
         "options": {}
       },
       "id": "0361387a-bcb1-48f3-bee2-b867a995a47e",
-      "name": "Eligible for intent classification",
+      "name": "¿Clasificar la intención?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -392,11 +392,11 @@
         "query": "WITH directory AS (\n SELECT specialty, count(*) AS total, string_agg('• '||full_name,E'\\n' ORDER BY full_name) AS people\n FROM demo_hospital.public_directory WHERE $2='directory' AND lower(specialty)=lower($1::text) GROUP BY specialty\n), decision AS (\n SELECT CASE WHEN $1::text IN ('ADDRESS','PHONE','EMAIL','HOURS','APPOINTMENT','SPECIALTIES','SERVICES','CLARIFY') THEN $1::text ELSE 'UNKNOWN' END AS intent\n), result AS (\n SELECT intent, CASE\n WHEN intent='CLARIFY' THEN '¿Qué información buscas? Puedo ayudarte con horarios, ubicación, contacto, especialidades, servicios o solicitudes de cita simuladas.'\n WHEN intent IN ('SPECIALTIES','SERVICES') THEN (\n   SELECT (CASE WHEN intent='SPECIALTIES' THEN 'Especialidades y departamentos publicados:' ELSE 'Algunos servicios publicados:' END)\n   || E'\\n' || string_agg('• '||title,E'\\n' ORDER BY title)\n   || E'\\n\\nPara confirmar vigencia y disponibilidad, llama al +1 (809) 349-0022.'\n   FROM demo_hospital.knowledge WHERE active AND validation_status<>'pendiente'\n   AND category=CASE WHEN intent='SPECIALTIES' THEN 'specialty' ELSE 'service' END\n )\n ELSE (SELECT CASE intent\n   WHEN 'EMAIL' THEN 'Puedes escribir al hospital a '||rtrim(content,'.')\n   WHEN 'ADDRESS' THEN 'El hospital está en '||content\n   WHEN 'PHONE' THEN 'Puedes llamar al hospital al '||content\n   WHEN 'HOURS' THEN replace(content,' No afirmar horarios de consulta de sábado o domingo.','')\n   ELSE content END\n   FROM demo_hospital.knowledge WHERE active AND validation_status<>'pendiente'\n    AND item_key=CASE intent WHEN 'PHONE' THEN 'phone' WHEN 'EMAIL' THEN 'email' WHEN 'ADDRESS' THEN 'address'\n    WHEN 'APPOINTMENT' THEN 'appointment_request' WHEN 'HOURS' THEN 'consultation_hours' END)\n END AS content FROM decision\n)\nSELECT CASE WHEN $2='directory' THEN json_build_array(json_build_object('content',\n coalesce((SELECT CASE WHEN total=1 THEN '¡Claro! En '||specialty||' figura este profesional:' ELSE '¡Claro! En '||specialty||' tenemos estos '||total||' profesionales en el directorio:' END\n ||E'\\n\\n'||people||E'\\n\\n'||CASE WHEN total=1 THEN '¿Te gustaría consultar su horario? Puedes pedírmelo por su nombre.' ELSE '¿De quién te gustaría consultar el horario? Puedes decirme su nombre.' END FROM directory),\n 'Con gusto te ayudo a buscar. ¿Qué especialidad necesitas o para quién buscas atención?')))\n WHEN content IS NULL THEN '[]'::json ELSE json_build_array(json_build_object('content',content)) END AS matches,\n (SELECT specialty FROM directory) AS specialty, CASE WHEN $2='admin' AND intent='APPOINTMENT' AND content IS NOT NULL THEN 'offer_appointment' ELSE '' END AS action\nFROM result",
         "options": {
           "queryBatching": "single",
-          "queryReplacement": "={{ [String($json.output || 'UNKNOWN').trim().slice(0,64), $('Search Hospital Knowledge').first().json.specialty_options ? 'directory' : 'admin'] }}"
+          "queryReplacement": "={{ [String($json.output || 'UNKNOWN').trim().slice(0,64), $('Buscar información del hospital').first().json.specialty_options ? 'directory' : 'admin'] }}"
         }
       },
       "id": "94b8305b-772c-4193-8b6d-ddff01b060b7",
-      "name": "Resolve approved intent",
+      "name": "Consultar intención admitida",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
@@ -413,10 +413,10 @@
     },
     {
       "parameters": {
-        "jsCode": "const source = $input.first().json || {};\nconst request = $('Webchat Inbound').first().json.body || {};\nconst question = String(request.message || '').trim();\nconst matches = Array.isArray(source.matches) ? source.matches.filter(row => row && typeof row.content === 'string') : [];\nconst evidence = matches.map(row => row.content.trim()).filter(Boolean).join('\\n\\n');\nconst normalized = question.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst sensitiveOrClinical = /\\b(?:emergenc\\w*|urgenc\\w*|no puedo respirar|dolor(?:es)?|me duele|sangrad\\w*|fiebre|tos|quemadura|herida|diagnostic\\w*|medicament\\w*|tratamient\\w*|sintom\\w*|receta|dosis|prescrib\\w*|que tomar|resultado\\w*|analisis|examen|embaraz\\w*|curar|curacion|ansiedad|precio|seguro|costo|tarifa|requisito\\w*|preparacion|disponibilidad|disponible)\\b/.test(normalized);\nconst personal = /\\b(?:me llamo|mi nombre|mi telefono|mi numero|mi correo|mi email|mi whatsapp|mi celular|vivo en)\\b/.test(normalized);\nconst professional = /\\b(?:dr|dra|doctor|doctora|medico|medica|especialista|profesional)\\b/.test(normalized) || /Horario de consulta publicado|Directorio público/i.test(evidence);\nconst safeSyntax = /^[\\p{L}\\p{M}\\s¿?¡!,.;:'’()-]+$/u.test(question);\nconst hasEvidence = evidence.length > 0;\nconst exactOnly = !!source.specialty || !!$('Search Hospital Knowledge').first().json.specialty_options || !hasEvidence || sensitiveOrClinical || personal || professional || !safeSyntax || question.length > 180 || /[\\d@]|https?:\\/\\/|www\\./i.test(question);\nconst fallback = 'No encuentro información publicada que responda a tu consulta. Puedes confirmarla llamando al +1 (809) 349-0022.';\nreturn [{json:{specialty:source.specialty || '',question, matches, action:String(source.action || ''), factual_reply:evidence || fallback, has_evidence:hasEvidence, exact_only:exactOnly}}];"
+        "jsCode": "const source = $input.first().json || {};\nconst request = $('Recibir consulta del webchat').first().json.body || {};\nconst question = String(request.message || '').trim();\nconst matches = Array.isArray(source.matches) ? source.matches.filter(row => row && typeof row.content === 'string') : [];\nconst evidence = matches.map(row => row.content.trim()).filter(Boolean).join('\\n\\n');\nconst normalized = question.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst sensitiveOrClinical = /\\b(?:emergenc\\w*|urgenc\\w*|no puedo respirar|dolor(?:es)?|me duele|sangrad\\w*|fiebre|tos|quemadura|herida|diagnostic\\w*|medicament\\w*|tratamient\\w*|sintom\\w*|receta|dosis|prescrib\\w*|que tomar|resultado\\w*|analisis|examen|embaraz\\w*|curar|curacion|ansiedad|precio|seguro|costo|tarifa|requisito\\w*|preparacion|disponibilidad|disponible)\\b/.test(normalized);\nconst personal = /\\b(?:me llamo|mi nombre|mi telefono|mi numero|mi correo|mi email|mi whatsapp|mi celular|vivo en)\\b/.test(normalized);\nconst professional = /\\b(?:dr|dra|doctor|doctora|medico|medica|especialista|profesional)\\b/.test(normalized) || /Horario de consulta publicado|Directorio público/i.test(evidence);\nconst safeSyntax = /^[\\p{L}\\p{M}\\s¿?¡!,.;:'’()-]+$/u.test(question);\nconst hasEvidence = evidence.length > 0;\nconst exactOnly = !!source.specialty || !!$('Buscar información del hospital').first().json.specialty_options || !hasEvidence || sensitiveOrClinical || personal || professional || !safeSyntax || question.length > 180 || /[\\d@]|https?:\\/\\/|www\\./i.test(question);\nconst fallback = 'No encuentro información publicada que responda a tu consulta. Puedes confirmarla llamando al +1 (809) 349-0022.';\nreturn [{json:{specialty:source.specialty || '',question, matches, action:String(source.action || ''), factual_reply:evidence || fallback, has_evidence:hasEvidence, exact_only:exactOnly}}];"
       },
       "id": "f25e8185-8a8e-4375-b7b8-71df4d22e5fa",
-      "name": "Prepare conversational context",
+      "name": "Preparar contexto de la conversación",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -450,7 +450,7 @@
         "options": {}
       },
       "id": "bb758944-577b-4cac-8e7c-50694a4cab35",
-      "name": "Use conversational AI?",
+      "name": "¿Usar IA para responder?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -460,10 +460,10 @@
     },
     {
       "parameters": {
-        "jsCode": "const context = $('Prepare conversational context').item.json;\nconst raw = String($json.output || '').replace(/\\r\\n/g, '\\n').trim();\nconst facts = String(context.factual_reply || '');\nlet reply = facts;\nif (context.has_evidence && raw && raw.length <= 1200 && !/https?:\\/\\/|www\\./i.test(raw) && raw.includes(facts)) {\n  const before = raw.slice(0, raw.indexOf(facts)).trim();\n  const safeOpening = before.length > 0 && before.length <= 160 && !/\\d|@|https?:\\/\\//i.test(before) && !/\\n/.test(before);\n  reply = safeOpening ? before + '\\n\\n' + facts : facts;\n}\nreturn [{json:{reply, action:context.action}}];"
+        "jsCode": "const context = $('Preparar contexto de la conversación').item.json;\nconst raw = String($json.output || '').replace(/\\r\\n/g, '\\n').trim();\nconst facts = String(context.factual_reply || '');\nlet reply = facts;\nif (context.has_evidence && raw && raw.length <= 1200 && !/https?:\\/\\/|www\\./i.test(raw) && raw.includes(facts)) {\n  const before = raw.slice(0, raw.indexOf(facts)).trim();\n  const safeOpening = before.length > 0 && before.length <= 160 && !/\\d|@|https?:\\/\\//i.test(before) && !/\\n/.test(before);\n  reply = safeOpening ? before + '\\n\\n' + facts : facts;\n}\nreturn [{json:{reply, action:context.action}}];"
       },
       "id": "8a53613e-4f72-474c-a99c-0e79689065ca",
-      "name": "Compose safe conversational reply",
+      "name": "Revisar y preparar respuesta de IA",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -474,14 +474,14 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "={{ JSON.stringify({tema:$('Search Hospital Knowledge').first().json.input,opciones:($json.candidates || []).map(c=>[c.key,c.title])}) }}",
+        "text": "={{ JSON.stringify({tema:$('Buscar información del hospital').first().json.input,opciones:($json.candidates || []).map(c=>[c.key,c.title])}) }}",
         "options": {
           "systemMessage": "Elige la clave que responde al tema. Devuelve solo la clave exacta sin formato o NONE si no hay evidencia.",
           "maxIterations": 2
         }
       },
       "id": "0c0eb0fe-2bea-4f23-8697-e585afafa4fe",
-      "name": "Select evidence - AI Agent",
+      "name": "Seleccionar fuentes con IA",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
@@ -503,7 +503,7 @@
         }
       },
       "id": "5ddca4ce-6566-4a3b-818a-9a67331ef92e",
-      "name": "OpenAI - Select evidence",
+      "name": "OpenAI · Selección de fuentes",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
@@ -527,7 +527,7 @@
         }
       },
       "id": "9542e8f3-a21f-4740-be35-f4443c731070",
-      "name": "Compose public information - AI Agent",
+      "name": "Redactar información pública con IA",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
@@ -549,7 +549,7 @@
         }
       },
       "id": "7082ec38-1807-4d70-9b18-39630e9f439b",
-      "name": "OpenAI - Compose public information",
+      "name": "OpenAI · Información pública",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
@@ -573,7 +573,7 @@
         }
       },
       "id": "5b954df3-2e8f-4018-9e20-b09d1720916f",
-      "name": "Classify administrative intent - AI Agent",
+      "name": "Clasificar consulta administrativa con IA",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
@@ -595,7 +595,7 @@
         }
       },
       "id": "59786e91-2365-4a7e-bdfb-0321a77f9f2d",
-      "name": "OpenAI - Classify administrative intent",
+      "name": "OpenAI · Clasificación de consultas",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
@@ -619,7 +619,7 @@
         }
       },
       "id": "55cd21f7-fc2c-409c-9220-8ba3968ad2cc",
-      "name": "Hospital AI Agent",
+      "name": "Redactar respuesta del asistente",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
@@ -641,7 +641,7 @@
         }
       },
       "id": "7b7a428c-cb1f-48c7-ab78-50161386be64",
-      "name": "OpenAI - Hospital AI Agent",
+      "name": "OpenAI · Conversación",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
@@ -657,288 +657,288 @@
     }
   ],
   "connections": {
-    "Demo Reply": {
+    "Preparar respuesta del webchat": {
       "main": [
         [
           {
-            "node": "JSON Response",
+            "node": "Enviar respuesta al navegador",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Search Hospital Knowledge": {
+    "Buscar información del hospital": {
       "main": [
         [
           {
-            "node": "Multiple topics",
+            "node": "¿Hay varios temas?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webchat Inbound": {
+    "Recibir consulta del webchat": {
       "main": [
         [
           {
-            "node": "Validate Webchat Input",
+            "node": "¿Consulta válida?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate Webchat Input": {
+    "¿Consulta válida?": {
       "main": [
         [
           {
-            "node": "Search Hospital Knowledge",
+            "node": "Buscar información del hospital",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Invalid Input",
+            "node": "Preparar error de validación",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Invalid Input": {
+    "Preparar error de validación": {
       "main": [
         [
           {
-            "node": "Bad Request Response",
+            "node": "Devolver error al navegador",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Needs semantic search": {
+    "¿Ampliar búsqueda por significado?": {
       "main": [
         [
           {
-            "node": "Candidates",
+            "node": "Buscar respuestas candidatas",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Eligible for intent classification",
+            "node": "¿Clasificar la intención?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate evidence": {
+    "Validar fuentes de la respuesta": {
       "main": [
         [
           {
-            "node": "Prepare conversational context",
+            "node": "Preparar contexto de la conversación",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Multiple topics": {
+    "¿Hay varios temas?": {
       "main": [
         [
           {
-            "node": "Compose public information - AI Agent",
+            "node": "Redactar información pública con IA",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Needs semantic search",
+            "node": "¿Ampliar búsqueda por significado?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check public information": {
+    "Verificar información pública": {
       "main": [
         [
           {
-            "node": "Prepare conversational context",
+            "node": "Preparar contexto de la conversación",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Eligible for intent classification": {
+    "¿Clasificar la intención?": {
       "main": [
         [
           {
-            "node": "Classify administrative intent - AI Agent",
+            "node": "Clasificar consulta administrativa con IA",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Prepare conversational context",
+            "node": "Preparar contexto de la conversación",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Resolve approved intent": {
+    "Consultar intención admitida": {
       "main": [
         [
           {
-            "node": "Prepare conversational context",
+            "node": "Preparar contexto de la conversación",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Prepare conversational context": {
+    "Preparar contexto de la conversación": {
       "main": [
         [
           {
-            "node": "Use conversational AI?",
+            "node": "¿Usar IA para responder?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Use conversational AI?": {
+    "¿Usar IA para responder?": {
       "main": [
         [
           {
-            "node": "Demo Reply",
+            "node": "Preparar respuesta del webchat",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Hospital AI Agent",
+            "node": "Redactar respuesta del asistente",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Compose safe conversational reply": {
+    "Revisar y preparar respuesta de IA": {
       "main": [
         [
           {
-            "node": "Demo Reply",
+            "node": "Preparar respuesta del webchat",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OpenAI - Select evidence": {
+    "OpenAI · Selección de fuentes": {
       "ai_languageModel": [
         [
           {
-            "node": "Select evidence - AI Agent",
+            "node": "Seleccionar fuentes con IA",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Candidates": {
+    "Buscar respuestas candidatas": {
       "main": [
         [
           {
-            "node": "Select evidence - AI Agent",
+            "node": "Seleccionar fuentes con IA",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Select evidence - AI Agent": {
+    "Seleccionar fuentes con IA": {
       "main": [
         [
           {
-            "node": "Validate evidence",
+            "node": "Validar fuentes de la respuesta",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OpenAI - Compose public information": {
+    "OpenAI · Información pública": {
       "ai_languageModel": [
         [
           {
-            "node": "Compose public information - AI Agent",
+            "node": "Redactar información pública con IA",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Compose public information - AI Agent": {
+    "Redactar información pública con IA": {
       "main": [
         [
           {
-            "node": "Check public information",
+            "node": "Verificar información pública",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OpenAI - Classify administrative intent": {
+    "OpenAI · Clasificación de consultas": {
       "ai_languageModel": [
         [
           {
-            "node": "Classify administrative intent - AI Agent",
+            "node": "Clasificar consulta administrativa con IA",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Classify administrative intent - AI Agent": {
+    "Clasificar consulta administrativa con IA": {
       "main": [
         [
           {
-            "node": "Resolve approved intent",
+            "node": "Consultar intención admitida",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OpenAI - Hospital AI Agent": {
+    "OpenAI · Conversación": {
       "ai_languageModel": [
         [
           {
-            "node": "Hospital AI Agent",
+            "node": "Redactar respuesta del asistente",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Hospital AI Agent": {
+    "Redactar respuesta del asistente": {
       "main": [
         [
           {
-            "node": "Compose safe conversational reply",
+            "node": "Revisar y preparar respuesta de IA",
             "type": "main",
             "index": 0
           }

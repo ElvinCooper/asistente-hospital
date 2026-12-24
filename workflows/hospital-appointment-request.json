@@ -3,7 +3,7 @@
   "nodes": [
     {
       "id": "e5ff2b47-7e20-48e7-b554-50489ec250fe",
-      "name": "Appointment Request Inbound",
+      "name": "Recibir solicitud de cita",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -23,7 +23,7 @@
     },
     {
       "id": "fcb3bdaa-9ee6-4341-9bb0-963a1e8b868c",
-      "name": "Save Demo Appointment Request",
+      "name": "Guardar solicitud simulada",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
@@ -48,7 +48,7 @@
     },
     {
       "id": "03b03eee-fafa-493b-b0de-35b9e958744e",
-      "name": "Mark as Demo Request",
+      "name": "Marcar solicitud como simulada",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -96,7 +96,7 @@
     },
     {
       "id": "959197fb-f995-4e40-bca2-40a0a6f41bf2",
-      "name": "Appointment JSON Response",
+      "name": "Devolver resultado de la solicitud",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -113,7 +113,7 @@
     },
     {
       "id": "validate-appointment-input",
-      "name": "Validate Appointment Input",
+      "name": "¿Solicitud válida?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -175,7 +175,7 @@
     },
     {
       "id": "invalid-appointment-input",
-      "name": "Invalid Appointment Input",
+      "name": "Preparar error de solicitud",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
@@ -205,7 +205,7 @@
     },
     {
       "id": "appointment-bad-request-response",
-      "name": "Appointment Bad Request Response",
+      "name": "Devolver error de solicitud",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -222,62 +222,62 @@
     }
   ],
   "connections": {
-    "Save Demo Appointment Request": {
+    "Guardar solicitud simulada": {
       "main": [
         [
           {
-            "node": "Mark as Demo Request",
+            "node": "Marcar solicitud como simulada",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Mark as Demo Request": {
+    "Marcar solicitud como simulada": {
       "main": [
         [
           {
-            "node": "Appointment JSON Response",
+            "node": "Devolver resultado de la solicitud",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Appointment Request Inbound": {
+    "Recibir solicitud de cita": {
       "main": [
         [
           {
-            "node": "Validate Appointment Input",
+            "node": "¿Solicitud válida?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate Appointment Input": {
+    "¿Solicitud válida?": {
       "main": [
         [
           {
-            "node": "Save Demo Appointment Request",
+            "node": "Guardar solicitud simulada",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Invalid Appointment Input",
+            "node": "Preparar error de solicitud",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Invalid Appointment Input": {
+    "Preparar error de solicitud": {
       "main": [
         [
           {
-            "node": "Appointment Bad Request Response",
+            "node": "Devolver error de solicitud",
             "type": "main",
             "index": 0
           }

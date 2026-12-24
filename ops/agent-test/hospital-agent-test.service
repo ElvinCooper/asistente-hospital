@@ -1,0 +1,13 @@
+[Unit]
+Description=Servicio web de prueba del asistente hospitalario (AI Agent paralelo)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/ia-projects/asistente-hospital/ops/agent-test
+ExecStart=/usr/bin/docker run --rm --name hospital-agent-test --user 1000:1000 --read-only --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 --network host -v %h/ia-projects/asistente-hospital/ops/agent-test:/app:ro node@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 node /app/server.mjs
+ExecStop=/usr/bin/docker stop hospital-agent-test
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
