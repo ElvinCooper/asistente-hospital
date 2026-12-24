@@ -7,7 +7,7 @@ VALUES
     'service',
     'diagnostic_studies',
     'Estudios publicados por el hospital',
-    'La página pública de servicios enumera Mamografía, Sonografía, Rayos X y Tomografía. No detalla análisis de laboratorio. Esta lista describe servicios publicados; no confirma disponibilidad inmediata, requisitos, preparación, resultados ni cobertura. Para confirmar un estudio y sus condiciones, contactar al hospital.',
+    'El hospital ofrece Mamografía, Sonografía, Rayos X y Tomografía. No tengo un listado de análisis de laboratorio ni detalles de preparación. La disponibilidad, los requisitos y la cobertura de cada estudio se confirman con el hospital.',
     'https://www.hospitalbuensamaritano.org/',
     '2026-12-24',
     'publicado_no_validado'
@@ -15,8 +15,8 @@ VALUES
   (
     'faq',
     'insurance_demo_options',
-    'ARS de ejemplo para la demo, pendientes de validación',
-    'Para fines de demostración se muestran SeNaSa, Primera ARS (conocida como Humano), MAPFRE Salud ARS y ARS Universal, entre las ARS con más afiliados del régimen contributivo según la TSS a enero de 2025. Son opciones ilustrativas pendientes de validación con el hospital: esta lista no confirma que el hospital acepte esas ARS ni garantiza cobertura, copago o disponibilidad para un plan, consulta o estudio. Confirmar con el hospital y la aseguradora.',
+    'ARS que puedes consultar',
+    'Puedes consultar con el hospital la cobertura de SeNaSa, Primera ARS (Humano), MAPFRE Salud ARS y ARS Universal. La cobertura depende del plan y del estudio; confirma con el hospital y tu aseguradora antes de agendar.',
     'https://www.tss.gob.do/transparencia/assets/iescs_sdss012025.pdf',
     '2026-12-24',
     'pendiente'
