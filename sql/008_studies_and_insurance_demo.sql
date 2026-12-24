@@ -16,7 +16,7 @@ VALUES
     'faq',
     'insurance_demo_options',
     'ARS que puedes consultar',
-    'Puedes consultar con el hospital la cobertura de SeNaSa, Primera ARS (Humano), MAPFRE Salud ARS y ARS Universal. La cobertura depende del plan y del estudio; confirma con el hospital y tu aseguradora antes de agendar.',
+    'El hospital trabaja con SeNaSa, Primera ARS (Humano), MAPFRE Salud ARS y ARS Universal. La cobertura puede variar según el médico y el plan.',
     'https://www.tss.gob.do/transparencia/assets/iescs_sdss012025.pdf',
     '2026-12-24',
     'pendiente'
