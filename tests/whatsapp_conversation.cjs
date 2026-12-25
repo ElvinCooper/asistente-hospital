@@ -71,3 +71,8 @@ assert.equal(input('¿Qué días consulta la primera y cuál es el teléfono?').
 assert.equal(input('¿Me da la dirección y el horario de la número 3?').selected,'Dra. Glendy Ejemplo');
 assert.equal(input('¿Cuál es el horario general del hospital?').selected,'');
 console.log('OK: horarios combinados, dirección y días concretos.');
+assert.match(input("Quiero cita el sábado").reply,/No hay citas/);
+assert.match(input("Quiero cita el domingo").reply,/No hay citas/);
+assert.match(input("Cita el 4 de enero de 2027").reply,/es feriado/);
+assert.match(input("Cita el 6 de enero de 2027 a las 5:01 pm").reply,/fuera del horario/);
+console.log("OK: calendario de citas");

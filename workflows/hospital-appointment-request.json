@@ -167,6 +167,16 @@
                 "operation": "notEmpty"
               },
               "rightValue": ""
+            },
+            {
+              "id": "working-hours",
+              "leftValue": "={{ DateTime.fromISO($json.body.requested_date, {zone:'America/Santo_Domingo'}).weekday <= 5 && $json.body.requested_date >= $now.setZone('America/Santo_Domingo').toISODate() && $json.body.requested_date <= '2027-12-31' && !'2026-01-01 2026-01-05 2026-01-21 2026-01-26 2026-02-27 2026-04-03 2026-05-04 2026-06-04 2026-08-16 2026-09-24 2026-11-09 2026-12-25 2027-01-01 2027-01-04 2027-01-21 2027-01-25 2027-02-27 2027-03-26 2027-05-01 2027-05-27 2027-08-16 2027-09-24 2027-11-06 2027-12-25'.split(' ').includes($json.body.requested_date) && $json.body.requested_time >= '08:00' && $json.body.requested_time <= '17:00' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
             }
           ],
           "combinator": "and"
@@ -195,7 +205,7 @@
             {
               "id": "error",
               "name": "error",
-              "value": "Completa especialidad, fecha (AAAA-MM-DD), hora (HH:MM), nombre demo y contacto demo.",
+              "value": "Revisa los datos y elige una fecha desde hoy hasta diciembre de 2027. Las citas se atienden de lunes a viernes, de 8:00 a. m. a 5:00 p. m., excepto los días feriados de República Dominicana.",
               "type": "string"
             }
           ]
