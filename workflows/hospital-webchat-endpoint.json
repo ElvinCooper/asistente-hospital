@@ -5,8 +5,8 @@
     "availableInMCP": true,
     "binaryMode": "separate",
     "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner"
   },

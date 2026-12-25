@@ -3,8 +3,8 @@
   "settings": {
     "saveExecutionProgress": false,
     "saveManualExecutions": false,
-    "saveDataErrorExecution": "none",
-    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
     "executionOrder": "v1",
     "binaryMode": "separate",
     "timeSavedMode": "fixed",
