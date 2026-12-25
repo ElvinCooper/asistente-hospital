@@ -76,3 +76,7 @@ assert.match(input("Quiero cita el domingo").reply,/No hay citas/);
 assert.match(input("Cita el 4 de enero de 2027").reply,/es feriado/);
 assert.match(input("Cita el 6 de enero de 2027 a las 5:01 pm").reply,/fuera del horario/);
 console.log("OK: calendario de citas");
+for(const msg of ["puede ser para el 4 enero del 2027","¿Podría ser el 04/01/2027?","Mejor el 4 de enero de 2027"]) assert.match(input(msg).reply,/04.01.2027 es feriado/);
+assert.match(input("¿Puede ser para el domingo?").reply,/No hay citas/);
+assert.match(input("Me sirve el 6 de enero de 2027").reply,/es laborable/);
+console.log("OK: propuestas de fecha sin repetir cita");
