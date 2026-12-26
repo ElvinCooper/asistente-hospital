@@ -133,6 +133,41 @@ assert.equal(payload.specialty,sample.specialty);
 assert.equal(payload.requested_date,sample.requested_date);
 const finish=make('Preparar confirmación de Flow');
 const ctx=name=>{assert.equal(name,interpret);return {item:{json:{flowData:sample}}}};
-assert.match(finish({ok:true,status:'simulada_pendiente'},ctx).json.reply,/simulada.*pendiente/);
+assert.match(finish({ok:true,status:'simulada_pendiente'},ctx).json.reply,/pendiente de confirmación/);
 assert.match(finish({ok:false,error:'Fecha no disponible'},ctx).json.reply,/Fecha no disponible/);
 console.log('OK: ruta, carga al registro y respuesta simulada sin llamadas externas.');
+
+const bookingChat=m=>chat(m,'7');
+function chooseList(ctx){
+ assert.equal(ctx.lookupArea,'Cardiología');
+ const directory=[{specialty:'Cardiología',doctors:['Dr. Marcos Edismar Santillan','Dr. Ruber Alexander Medina Mota','Dra. Alicia Del Pilar Acosta Acevedo']}];
+ return after({directory},()=>({item:{json:ctx}}),()=>state).json.reply;
+}
+assert.doesNotMatch(bookingChat('Quiero agendar una cita con el cardiologo').reply,/simulad/i);
+assert.match(chooseList(bookingChat('cuales son los cardiologos?')),/3\. Dra. Alicia/);
+assert.match(bookingChat('sin preferencia').reply,/fecha/);
+bookingChat('06/01/2027');
+assert.match(bookingChat('10:30am').reply,/Sin preferencia/);
+assert.match(chooseList(bookingChat('quiero cambiar el medico, pero no se bien el nombre')),/06\/01\/2027 a las 10:30/);
+assert.match(bookingChat('2').reply,/Ruber[\s\S]*10:30/);
+assert.match(bookingChat('mejor a las 3 pm').reply,/Ruber[\s\S]*15:00/);
+assert.match(bookingChat('quiero cambiar la fecha').reply,/fecha/);
+assert.match(bookingChat('04/01/2027').reply,/feriado/);
+assert.match(bookingChat('07/01/2027').reply,/Ruber[\s\S]*15:00/);
+chooseList(bookingChat('cambiar médico'));
+assert.match(bookingChat('Alicia').reply,/Alicia[\s\S]*07\/01\/2027/);
+assert.match(bookingChat('cambiar hora').reply,/hora/);
+assert.match(bookingChat('09:20').reply,/Alicia[\s\S]*09:20/);
+assert.deepEqual(bookingChat('confirmar').flowData,{specialty:'Cardiología',doctor:'Dra. Alicia Del Pilar Acosta Acevedo',requested_date:'2027-01-07',requested_time:'09:20'});
+assert.match(chat('Agendar una mamografía para el 7 de enero de 2027 a las 10 am','6').reply,/Mamografía/);
+assert.match(chat('mejor una sonografía','6').reply,/Sonografía[\s\S]*10:00/);
+assert.match(chat('cambiar especialidad','6').reply,/especialidad/);
+assert.match(chat('Dermatología','6').reply,/médico/);
+assert.match(chat('sin preferencia','6').reply,/Dermatología[\s\S]*10:00/);
+console.log('OK: directorio durante la cita y edición de campos sin perder los demás.');
+
+assert.equal(route('¿Responder sin consultar al asistente?')[1][0],'¿Consultar médicos de la cita?');
+assert.deepEqual(route('¿Consultar médicos de la cita?'),[['Leer directorio de especialistas'],['Consultar asistente del hospital']]);
+assert.equal(route('Leer directorio de especialistas')[0][0],'Preparar respuesta para WhatsApp');
+const render=workflow.nodes.find(n=>n.name==='Enviar respuesta por WhatsApp').parameters.textBody;
+assert.doesNotMatch(new Function('$json','return '+render.slice(3,-2))({reply:'Solicitud simulada de demostración.'}),/simulad|demostración/i);
