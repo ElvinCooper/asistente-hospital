@@ -2,6 +2,12 @@
 
 Esta demo no oficial de ElvinDev permite consultar el directorio médico, revisar horarios y solicitar citas desde el chat web o WhatsApp. Las solicitudes son ficticias y quedan pendientes de confirmación. Usa solo datos de prueba.
 
+## Despliegue en infraestructura propia
+
+A diferencia de las plataformas que exigen alojar los datos en los servidores del proveedor, **el hospital o la clínica puede alojar el chat web, los flujos de n8n y la base de datos en su propia infraestructura**. Así, la institución decide dónde se almacenan las solicitudes de cita, quién puede consultarlas, cuánto tiempo se conservan y cómo se realizan las copias de seguridad.
+
+La demo utiliza servicios externos como WhatsApp (Meta), Cloudflare, Supabase, Gemini y Gmail. El alojamiento propio por sí solo no impide que estos proveedores procesen datos. Antes de usar información real, la institución debe definir qué datos puede compartir con cada proveedor y adaptar o sustituir las integraciones que requieran procesamiento interno.
+
 ## Arquitectura
 
 <picture>
