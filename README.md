@@ -1,6 +1,15 @@
-# Demo asistente hospitalario
+# Asistente virtual hospitalario
 
-Backend del demo no oficial de ElvinDev. El frontend existente consume el webhook de n8n; no se solicitan ni guardan datos clínicos.
+Esta demo no oficial de ElvinDev permite consultar el directorio médico, revisar horarios y solicitar citas desde el chat web o WhatsApp. Las solicitudes son ficticias y quedan pendientes de confirmación. Usa solo datos de prueba.
+
+## Arquitectura
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitectura/asistente-dark.png">
+  <img src="docs/arquitectura/asistente.png" width="100%" alt="Webchat y WhatsApp se conectan a n8n a través de Cloudflare. n8n consulta Supabase, usa Gemini para redactar respuestas y envía alertas de error por Gmail.">
+</picture>
+
+[Ver ambos temas](docs/arquitectura/Arquitectura.md) · [Versión HTML](docs/arquitectura/asistente.html) · [Diagrama editable en draw.io](docs/arquitectura/asistente.drawio)
 
 ## Contrato web
 
@@ -75,21 +84,15 @@ Con ambas máquinas en la misma red Tailscale, ejecutar `python -m http.server 8
 Ejecutar `python3 tests/webchat.py` desde el repositorio para verificar las respuestas sin registrar citas. El chat desactiva el guardado de ejecuciones correctas, fallidas y manuales. Esta configuración no se ha aplicado al flujo de citas.
 
 
-## Búsqueda híbrida y Omni Route
+## Respuestas con Google Gemini
 
-El chat prioriza las reglas SQL. Si no hay coincidencia, cinco temas administrativos admiten variantes como «mapa», «número para marcar», «cuándo atienden», «pedir turno» y «quiero escribirles». Para la búsqueda vectorial se envían temas predefinidos, claves y títulos institucionales a Omni Route. Las preguntas sin coincidencia pueden pasar al clasificador administrativo descrito abajo.
+El flujo [Webchat Endpoint](workflows/hospital-webchat-endpoint.json) valida el mensaje y aplica reglas locales para emergencias, consultas clínicas y datos personales. Cuando necesita redactar una respuesta con IA, n8n consulta la información del hospital en PostgreSQL y llama directamente a Google Gemini (`gemini-3.5-flash-lite`). El flujo contrasta la respuesta con los datos recuperados antes de enviarla.
 
-Gemini genera vectores de 3072 dimensiones mediante `gemini/gemini-embedding-2`. La función de pgvector selecciona hasta tres candidatos con similitud mínima de 0.60. El modelo `groq/openai/gpt-oss-20b` elige una clave. El chat valida que coincida con el tema y devuelve el contenido institucional. Ante errores o evidencia insuficiente, deriva al contacto institucional.
-
-La conexión activa de n8n tiene pgvector en el esquema extensions. Para recrear la estructura, ejecutar sql/003_embeddings.sql tras los dos primeros scripts en la base correcta. Usar la credencial Header Auth `OmniRoute Hospital Demo`. Los identificadores de credenciales son propios de esta instancia.
-
-- [Indexación manual](https://dev-services.tail180342.ts.net/workflow/DvfcKSTT5YO2BrnH) procesa solo documentos nuevos o modificados. Se indexaron 47 documentos. Dos pendientes de validación se excluyen de la recuperación vectorial.
-- [Consulta de temas](https://dev-services.tail180342.ts.net/workflow/y5BP2fvCw1AXbAeb) es un flujo auxiliar inactivo. La ruta activa de webchat incorpora la recuperación directamente.
-- `python3 tests/webchat.py` ejecuta 44 consultas sintéticas. Algunas usan modelos externos y pueden consumir cuota. `tests/embeddings.sql` comprueba la función con una transacción que se revierte.
+WhatsApp gestiona la selección de profesionales y la edición de solicitudes dentro de la conversación. Para las consultas generales utiliza el mismo flujo que el chat web.
 
 ## Directorio y servicios · 20 de diciembre de 2026
 
-Aplicar `sql/004_directory.sql` tras las migraciones anteriores y ejecutar la indexación manual. La instantánea incluye 83 perfiles de 27 especialidades del [directorio](https://www.hospitalbuensamaritano.org/equipo-medico/), 28 [departamentos](https://www.hospitalbuensamaritano.org/hospital/) y una selección de nueve [servicios](https://www.hospitalbuensamaritano.org/). La tabla public_directory guarda nombres y enlaces separados de knowledge y de los vectores.
+Aplicar `sql/004_directory.sql` tras las migraciones anteriores. La instantánea incluye 83 perfiles de 27 especialidades del [directorio](https://www.hospitalbuensamaritano.org/equipo-medico/), 28 [departamentos](https://www.hospitalbuensamaritano.org/hospital/) y una selección de nueve [servicios](https://www.hospitalbuensamaritano.org/). La tabla public_directory guarda nombres y enlaces separados de knowledge y de los vectores.
 
 El chat busca por especialidad o por dos palabras del nombre de al menos cuatro letras. En consultas sobre varias especialidades devuelve una coincidencia. La información publicada puede cambiar y no garantiza agenda. Revisar los perfiles retirados antes de actualizar la instantánea, pues la migración no elimina registros. El formulario consulta el directorio al iniciar la conversación.
 
@@ -97,7 +100,7 @@ El chat busca por especialidad o por dos palabras del nombre de al menos cuatro 
 
 El flujo [Public Directory](https://dev-services.tail180342.ts.net/workflow/nZznWex6peyFhvh1) responde a GET /webhook/hospital-directory con una lista directory de objetos specialty y doctors. Se consultan solo los departamentos activos no pendientes de validación y los nombres públicos. El origen del navegador para la demo es http://localhost:8080.
 
-La interfaz guarda temporalmente en memoria la última especialidad y el profesional seleccionado. El contexto vence a los 15 minutos desde la selección y se borra al recargar o iniciar una nueva conversación. No se envía el historial a un modelo. El formulario permite omitir el profesional. No ofrece disponibilidad real.
+La interfaz guarda temporalmente en memoria la última especialidad y el profesional seleccionado. El contexto vence a los 15 minutos desde la selección y se borra al recargar o iniciar una nueva conversación. El formulario permite omitir el profesional. No ofrece disponibilidad real.
 
 Prueba manual: preguntar por Cardiología, luego «¿Quiénes atienden?», «¿Y su horario?» y «Quiero una cita con el segundo». Cambiar a Neurología y verificar que el profesional previo se borra. Usar Nueva conversación y comprobar que el formulario vuelve sin selección.
 
@@ -105,13 +108,9 @@ Prueba manual: preguntar por Cardiología, luego «¿Quiénes atienden?», «¿Y
 
 Aplicar `sql/005_consultation_hours.sql` después de 004. El 20 de diciembre de 2026 se verificó el campo Horario de consulta de cada una de las 83 fichas. La URL se conserva internamente para trazabilidad. Un perfil nuevo sin horario verificado debe mostrar que falta esa información. Confirmar con recepción la vigencia y disponibilidad. Ante nombres ambiguos se pide una aclaración.
 
-Para dos o más temas administrativos (teléfono, correo, dirección y horario general), SQL recupera los registros activos y sus conceptos en orden. El modelo recibe únicamente las palabras administrativas reconocidas y un conjunto fijo de claves. El flujo valida las frases de introducción y completa los valores con los registros originales. Si falla el modelo, utiliza los títulos de los registros. Cuando se pide el horario de un profesional junto con datos de contacto, SQL recupera la ficha y el modelo recibe solo conceptos administrativos como «horario profesional» y «dirección». El nombre y el horario se insertan en n8n. Las preguntas de disponibilidad se derivan al hospital.
+Cuando el usuario pide el horario de un profesional, el asistente distingue el horario publicado de la disponibilidad de citas. En el chat web, la acción `offer_appointment` permite abrir el formulario. La solicitud se registra al enviarlo y queda pendiente de confirmación.
 
-## Clasificación administrativa de preguntas sin coincidencia
-
-Tras las reglas SQL y la búsqueda semántica, el flujo puede enviar a Omni Route la pregunta normalizada completa si tiene de 2 a 26 palabras, hasta 180 caracteres y todas sus palabras pertenecen al vocabulario administrativo del nodo Search Hospital Knowledge. Se excluyen números, caracteres no autorizados y coincidencias de profesionales y especialidades del directorio. La llamada no incluye historial ni identificador de sesión. El filtro no sustituye la anonimización. Seguir usando exclusivamente datos sintéticos.
-
-El clasificador devuelve una etiqueta. PostgreSQL valida la etiqueta y obtiene datos activos de ubicación, teléfono, correo, horario general, solicitud simulada, especialidades o servicios. CLARIFY pide precisión. Los errores y etiquetas desconocidas activan la respuesta de respaldo. La respuesta JSON incorpora action con valor vacío o `offer_appointment`. Esta última permite abrir el formulario por botón o confirmación en el turno siguiente. La escritura requiere el envío explícito del formulario.
+## Pruebas del asistente
 
 Ejecutar `python3 tests/webchat.py` y `python3 tests/directory.py`. En el repositorio web, con Chrome y Playwright disponibles y el HTML servido en localhost:8080, ejecutar `node tests/conversation.cjs`. Esta prueba bloquea el envío de solicitudes. Las pruebas de clasificación consumen cuota y pueden variar si cambia el modelo.
 
@@ -132,9 +131,3 @@ El workflow de WhatsApp procesa respuestas `interactive.nfm_reply`, valida los c
 El Flow `Hospital Appointment Request v1` se creó en Meta como borrador con ID `4725856964399022`; Meta reportó `validation_errors: []`. No se pudo publicar ni enviar: el estado de salud de Meta marca bloqueado el WABA por un problema con el método de pago y el negocio por verificación pendiente y perfil incompleto (nombre legal, país y sitio web). Cuando se resuelvan esos requisitos en Meta Business Suite, publicar el Flow y configurar el envío de su botón desde WhatsApp para iniciar la solicitud. No mandar invitaciones mientras siga bloqueado.
 
 Meta entrega la respuesta completada por el mismo webhook de mensajes; para recibir notificaciones de estado del Flow se puede suscribir también `flows`. Ver [webhooks de WhatsApp Flows](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/flowswebhooks) y [Flow JSON](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/flowjson).
-
-## Rol conversacional con OmniRoute
-
-El workflow Hospital Demo — Webchat Endpoint recupera y valida la evidencia antes de llamar al nodo Conversational AI - OmniRoute. El modelo aporta un inicio cálido y natural a la respuesta. El nodo de composición exige que incluya la evidencia completa sin alterar nombres, cifras, teléfonos, correo, horarios ni listas; si falta o falla la llamada, n8n conserva la respuesta factual original.
-
-La capa de IA omite preguntas clínicas o de emergencia, disponibilidad, mensajes con datos personales, consultas sobre profesionales identificados y entradas que no pasan el filtro local. Esos mensajes no se envían al modelo. WhatsApp usa el mismo endpoint que webchat, por lo que ambos canales reciben la capa conversacional. No se persiste historial conversacional.
