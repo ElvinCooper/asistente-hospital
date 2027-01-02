@@ -137,6 +137,15 @@ assert.match(finish({ok:true,status:'simulada_pendiente'},ctx).json.reply,/pendi
 assert.match(finish({ok:false,error:'Fecha no disponible'},ctx).json.reply,/Fecha no disponible/);
 console.log('OK: ruta, carga al registro y respuesta simulada sin llamadas externas.');
 
+const transcriptChat=m=>chat(m,'b');
+assert.match(transcriptChat('Hola, tienen turnos para cardiologia mañana?').reply,/28\/12\/2026 es laborable/);
+assert.match(transcriptChat('Ok, como agenda una?').message,/como agenda una/i);
+assert.match(transcriptChat('Ok, quiero hacer la solicitud').reply,/médico|sin preferencia/i);
+assert.match(transcriptChat('Que tengo que hacer?').reply,/Ya tengo Cardiología para el 28\/12\/2026/);
+assert.match(transcriptChat('Que tengo que hacer?').reply,/sin preferencia/);
+assert.match(transcriptChat('sin preferencia').reply,/hora/);
+console.log('OK: conserva especialidad y fecha de la consulta inicial y guía la solicitud por chat.');
+
 const bookingChat=m=>chat(m,'7');
 function chooseList(ctx){
  assert.equal(ctx.lookupArea,'Cardiología');
